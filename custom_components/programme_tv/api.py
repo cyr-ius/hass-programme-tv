@@ -3,10 +3,12 @@
 import logging
 from http import HTTPStatus
 from typing import Any
+from urllib.parse import urljoin
 
 from aiohttp import ClientError, ClientResponse
 from freebox_api import Freepybox
 from freebox_api.exceptions import AuthorizationError, HttpRequestError
+from yarl import URL
 
 from .const import API_VERSION, APP_DESC
 
@@ -48,10 +50,17 @@ class FreeboxApi(Freepybox):
 
     async def get_image(self, path: str) -> tuple[bytes, str] | None:
         """Return the content and the content type of a Freebox image."""
-        # An absolute URL would send the session token to another host
-        if not path.startswith("/") or path.startswith("//"):
+        # The session token must not be sent to another host: check the URL as
+        # the library builds it, and do not follow the redirections
+        base_url = self._access.base_url
+        try:
+            if URL(urljoin(base_url, path)).origin() != URL(base_url).origin():
+                return None
+        except ValueError:
             return None
-        response = await self._access.get(path)
+        response = await self._access._perform_request(
+            self._access.session.get, path, allow_redirects=False
+        )
         # The library returns the raw response when it is not JSON
         if not isinstance(response, ClientResponse):
             return None
@@ -72,7 +81,8 @@ class FreeboxApi(Freepybox):
             if getattr(self, "_access", None):
                 await super().close()
         except (AuthorizationError, HttpRequestError, ClientError, TimeoutError) as err:
-            _LOGGER.debug("Error closing Freebox session: %s", err)
+            # Only the type: the message may hold the raw login response
+            _LOGGER.debug("Error closing Freebox session: %s", type(err).__name__)
         finally:
             if session is not None and not session.closed:
                 await session.close()

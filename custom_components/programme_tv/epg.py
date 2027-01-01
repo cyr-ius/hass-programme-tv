@@ -28,7 +28,7 @@ class Program:
             start = dt_util.utc_from_timestamp(int(raw["date"]))
             end = start + timedelta(seconds=int(raw["duration"]))
             title = str(raw["title"])
-        except KeyError, TypeError, ValueError:
+        except KeyError, OverflowError, TypeError, ValueError:
             return None
         return cls(
             title=title,

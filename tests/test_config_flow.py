@@ -48,7 +48,7 @@ async def test_user_flow(hass: HomeAssistant, mock_freebox: MagicMock) -> None:
 @pytest.mark.parametrize(
     ("side_effect", "error"),
     [
-        (AuthorizationError("denied"), "register_failed"),
+        (AuthorizationError("raw login response"), "register_failed"),
         (HttpRequestError("boom"), "cannot_connect"),
         (TimeoutError, "cannot_connect"),
         (ValueError, "unknown"),
@@ -57,6 +57,7 @@ async def test_user_flow(hass: HomeAssistant, mock_freebox: MagicMock) -> None:
 async def test_link_errors(
     hass: HomeAssistant,
     mock_freebox: MagicMock,
+    caplog: pytest.LogCaptureFixture,
     side_effect: Exception,
     error: str,
 ) -> None:
@@ -70,6 +71,7 @@ async def test_link_errors(
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": error}
+    assert "raw login response" not in caplog.text
     mock_freebox.instances[0].close.assert_awaited_once()
 
     mock_freebox.configure.side_effect = None

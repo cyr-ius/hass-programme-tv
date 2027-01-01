@@ -37,8 +37,12 @@ async def test_get_programs(hass: HomeAssistant, channel: str) -> None:
     start = dt_util.now()
     end = start + timedelta(hours=3)
     response = await _call(
-        hass, channels=[channel], start=start.isoformat(), end=end.isoformat()
+        hass,
+        channels=[channel, CHANNEL_ID],
+        start=start.isoformat(),
+        end=end.isoformat(),
     )
+    # A channel given twice is returned once
     (result,) = response["channels"]
     assert (result["id"], result["name"]) == (CHANNEL_ID, "France 2")
     # Programs of 2 hours: 2 or 3 of them overlap a period of 3 hours

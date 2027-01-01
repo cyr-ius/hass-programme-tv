@@ -74,11 +74,16 @@ async def test_setup_without_token_starts_reauth(
 
 
 async def test_setup_rejected_token_starts_reauth(
-    hass: HomeAssistant, mock_freebox: MagicMock, config_entry: MockConfigEntry
+    hass: HomeAssistant,
+    mock_freebox: MagicMock,
+    config_entry: MockConfigEntry,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Test a rejected token triggers reauth."""
     mock_freebox.configure.side_effect = lambda fbx: setattr(
-        fbx, "get_permissions", AsyncMock(side_effect=AuthorizationError("invalid"))
+        fbx,
+        "get_permissions",
+        AsyncMock(side_effect=AuthorizationError("raw response")),
     )
     config_entry.add_to_hass(hass)
     await hass.config_entries.async_setup(config_entry.entry_id)
@@ -87,6 +92,7 @@ async def test_setup_rejected_token_starts_reauth(
     assert config_entry.state is ConfigEntryState.SETUP_ERROR
     mock_freebox.instances[0].close.assert_awaited_once()
     assert _reauth_flows(hass)
+    assert "raw response" not in caplog.text
 
 
 @pytest.mark.parametrize("error", [HttpRequestError("boom"), TimeoutError()])
