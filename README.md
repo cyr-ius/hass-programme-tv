@@ -1,6 +1,11 @@
 <div align="center">
 
-# 📺 Programme TV
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="custom_components/programme_tv/brand/dark_logo.png">
+  <img src="custom_components/programme_tv/brand/logo.png" alt="Programme TV" width="420">
+</picture>
+
+# Programme TV
 
 **The TV guide of your Freebox, in Home Assistant**
 
@@ -154,6 +159,9 @@ logger:
   logs:
     custom_components.programme_tv: debug
 ```
+
+Attach the diagnostics as well (**Download diagnostics** in the entry menu): the
+token and the address of the Freebox are removed from them.
 
 ## Development
 
