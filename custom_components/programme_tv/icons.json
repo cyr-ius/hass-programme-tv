@@ -1,0 +1,7 @@
+{
+  "services": {
+    "get_programs": {
+      "service": "mdi:television-guide"
+    }
+  }
+}

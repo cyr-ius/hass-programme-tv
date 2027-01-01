@@ -1,0 +1,52 @@
+"""The Programme TV integration."""
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.entity_registry import Platform
+from homeassistant.helpers.typing import ConfigType
+
+from .const import DOMAIN
+from .coordinator import ProgramTVUpdateCoordinator
+from .frontend import async_setup_frontend
+from .services import async_setup_services
+
+type ProgramTVConfigEntry = ConfigEntry[ProgramTVUpdateCoordinator]
+
+PLATFORMS: list[Platform] = []
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Set up the services and the dashboard card."""
+    async_setup_services(hass)
+    await async_setup_frontend(hass)
+    return True
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: ProgramTVConfigEntry) -> bool:
+    """Set up config entry."""
+    coordinator = ProgramTVUpdateCoordinator(hass, entry)
+    await coordinator.async_config_entry_first_refresh()
+    entry.runtime_data = coordinator
+
+    entry.async_on_unload(entry.add_update_listener(async_reload_entry))
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+
+    # Only the next hours are loaded so far: complete the schedule
+    entry.async_create_background_task(
+        hass, coordinator.async_refresh(), "programme_tv load schedule"
+    )
+
+    return True
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: ProgramTVConfigEntry) -> bool:
+    """Unload a config entry."""
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_reload_entry(hass: HomeAssistant, entry: ProgramTVConfigEntry) -> None:
+    """Reload entry if change option."""
+    await hass.config_entries.async_reload(entry.entry_id)

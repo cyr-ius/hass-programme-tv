@@ -1,0 +1,84 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connexion à la Freebox",
+        "data": {
+          "host": "Hôte",
+          "port": "Port"
+        },
+        "data_description": {
+          "host": "Le nom d'hôte ou l'adresse IP de votre Freebox."
+        }
+      },
+      "link": {
+        "title": "Associer la Freebox",
+        "description": "Cliquez sur **Valider**, puis appuyez sur la flèche droite de la Freebox pour autoriser Programme TV.\n\n![Emplacement du bouton sur la Freebox](/static/images/config_freebox.png)"
+      },
+      "channels": {
+        "title": "Sélectionnez vos chaînes",
+        "data": {
+          "channels": "Chaînes"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Échec de la connexion",
+      "register_failed": "L'enregistrement a échoué, veuillez réessayer",
+      "unknown": "Erreur inattendue"
+    },
+    "abort": {
+      "already_configured": "Le service est déjà configuré",
+      "no_channels": "Aucune chaîne TV n'a été renvoyée par la Freebox.",
+      "reauth_successful": "La ré-authentification a réussi",
+      "reconfigure_successful": "Reconfiguration réussie"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options",
+        "description": "Sélectionnez les chaînes",
+        "data": {
+          "channels": "Chaînes"
+        }
+      }
+    },
+    "abort": {
+      "cannot_connect": "Échec de la connexion",
+      "no_channels": "Aucune chaîne TV n'a été renvoyée par la Freebox.",
+      "not_loaded": "L'intégration doit être chargée pour modifier ses options."
+    }
+  },
+  "services": {
+    "get_programs": {
+      "name": "Obtenir les programmes",
+      "description": "Renvoie la grille TV des chaînes sélectionnées.",
+      "fields": {
+        "channels": {
+          "name": "Chaînes",
+          "description": "Noms ou identifiants des chaînes. Par défaut, toutes les chaînes sélectionnées."
+        },
+        "start": {
+          "name": "Début",
+          "description": "Début de la période. Par défaut, maintenant."
+        },
+        "end": {
+          "name": "Fin",
+          "description": "Fin de la période. Par défaut, 24 heures après le début. La grille est connue jusqu'à demain soir."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "unknown_channel": {
+      "message": "La chaîne {channel} est inconnue ou n'est pas sélectionnée dans les options de l'intégration."
+    },
+    "invalid_period": {
+      "message": "La fin de la période doit être postérieure à son début."
+    },
+    "not_loaded": {
+      "message": "L'intégration Programme TV n'est pas chargée."
+    }
+  }
+}

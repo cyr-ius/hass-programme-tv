@@ -1,0 +1,84 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Freebox connection",
+        "data": {
+          "host": "Host",
+          "port": "Port"
+        },
+        "data_description": {
+          "host": "The hostname or IP address of your Freebox router."
+        }
+      },
+      "link": {
+        "title": "Link Freebox router",
+        "description": "Select **Submit**, then touch the right arrow on the router to register Programme TV with your Freebox.\n\n![Location of button on the router](/static/images/config_freebox.png)"
+      },
+      "channels": {
+        "title": "Please select channels",
+        "data": {
+          "channels": "Channels"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Failed to connect",
+      "register_failed": "Failed to register, please try again",
+      "unknown": "Unexpected error"
+    },
+    "abort": {
+      "already_configured": "Service is already configured",
+      "no_channels": "No TV channel was returned by the Freebox.",
+      "reauth_successful": "Re-authentication was successful",
+      "reconfigure_successful": "Re-configuration was successful"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options",
+        "description": "Select channels",
+        "data": {
+          "channels": "Channels"
+        }
+      }
+    },
+    "abort": {
+      "cannot_connect": "Failed to connect",
+      "no_channels": "No TV channel was returned by the Freebox.",
+      "not_loaded": "The integration must be loaded to change its options."
+    }
+  },
+  "services": {
+    "get_programs": {
+      "name": "Get programs",
+      "description": "Returns the TV schedule of the selected channels.",
+      "fields": {
+        "channels": {
+          "name": "Channels",
+          "description": "Names or identifiers of the channels. All the selected channels by default."
+        },
+        "start": {
+          "name": "Start",
+          "description": "Start of the period. Now by default."
+        },
+        "end": {
+          "name": "End",
+          "description": "End of the period. 24 hours after the start by default. The schedule is known until the end of tomorrow."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "unknown_channel": {
+      "message": "The channel {channel} is unknown or not selected in the integration options."
+    },
+    "invalid_period": {
+      "message": "The end of the period must be after its start."
+    },
+    "not_loaded": {
+      "message": "The Programme TV integration is not loaded."
+    }
+  }
+}
