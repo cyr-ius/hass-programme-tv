@@ -19,6 +19,7 @@ from .const import (
     ATTR_END,
     ATTR_START,
     DOMAIN,
+    MAX_CHANNEL_LENGTH,
     MAX_CHANNELS,
     SERVICE_GET_PROGRAMS,
 )
@@ -30,7 +31,9 @@ DEFAULT_PERIOD = timedelta(hours=24)
 GET_PROGRAMS_SCHEMA = vol.Schema(
     {
         vol.Optional(ATTR_CHANNELS): vol.All(
-            cv.ensure_list, [cv.string], vol.Length(max=MAX_CHANNELS)
+            cv.ensure_list,
+            [vol.All(cv.string, vol.Length(max=MAX_CHANNEL_LENGTH))],
+            vol.Length(max=MAX_CHANNELS),
         ),
         vol.Optional(ATTR_START): cv.datetime,
         vol.Optional(ATTR_END): cv.datetime,
@@ -41,12 +44,12 @@ GET_PROGRAMS_SCHEMA = vol.Schema(
 def _select_channels(
     channels: dict[str, Channel], wanted: list[str] | None
 ) -> list[Channel]:
-    """Return the channels matching the given identifiers or names."""
+    """Return the channels matching the given identifiers or names, once each."""
     if not wanted:
         return list(channels.values())
 
     by_name = {channel.name.casefold(): channel for channel in channels.values()}
-    selected = []
+    selected: dict[str, Channel] = {}
     for key in wanted:
         channel = channels.get(key) or by_name.get(key.strip().casefold())
         if channel is None:
@@ -55,8 +58,8 @@ def _select_channels(
                 translation_key="unknown_channel",
                 translation_placeholders={"channel": key},
             )
-        selected.append(channel)
-    return selected
+        selected[channel.id] = channel
+    return list(selected.values())
 
 
 async def _async_get_programs(call: ServiceCall) -> ServiceResponse:

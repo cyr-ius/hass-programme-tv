@@ -27,6 +27,9 @@ FIRST_SLOTS = 2
 PAST_SLOTS = 2
 # Age from which a slot is read again, to follow the schedule changes
 SLOT_MAX_AGE = timedelta(hours=12)
+# Raised "from None" with a fixed text: the exception of the library holds the raw
+# login response, which Home Assistant would log with the traceback
+AUTH_FAILED = "The Freebox refused the authorization"
 
 
 class ProgramTVUpdateCoordinator(DataUpdateCoordinator[dict[str, Channel]]):
@@ -62,9 +65,9 @@ class ProgramTVUpdateCoordinator(DataUpdateCoordinator[dict[str, Channel]]):
             await api.open(self.host, str(self.port))
             # Open the session to check the application token
             await api.get_permissions()
-        except AuthorizationError as err:
+        except AuthorizationError:
             await api.close()
-            raise ConfigEntryAuthFailed(err) from err
+            raise ConfigEntryAuthFailed(AUTH_FAILED) from None
         except (HttpRequestError, ClientError, TimeoutError) as err:
             await api.close()
             raise UpdateFailed(f"Error connecting to the Freebox: {err}") from err
@@ -102,8 +105,8 @@ class ProgramTVUpdateCoordinator(DataUpdateCoordinator[dict[str, Channel]]):
                         channel_id, slot
                     )
                     self._slots[channel_id, slot] = (now, list((result or {}).values()))
-        except AuthorizationError as err:
-            raise ConfigEntryAuthFailed(err) from err
+        except AuthorizationError:
+            raise ConfigEntryAuthFailed(AUTH_FAILED) from None
         except (HttpRequestError, ClientError, TimeoutError) as err:
             raise UpdateFailed(f"Error updating data: {err}") from err
 

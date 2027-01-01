@@ -11,6 +11,7 @@ ATTR_START = "start"
 ATTR_END = "end"
 SERVICE_GET_PROGRAMS = "get_programs"
 MAX_CHANNELS = 500
+MAX_CHANNEL_LENGTH = 255
 
 LOGO_URL = f"/api/{DOMAIN}/logo"
 CARD_FILENAME = "programme-tv-card.js"

@@ -109,7 +109,10 @@ class ProgramTVConfigFlow(ConfigFlow, domain=DOMAIN):
             self._channels = await fbx.tv.get_tv_channels() or {}
 
         except AuthorizationError as error:
-            _LOGGER.error(error)
+            # Only the type: the message holds the raw login response
+            _LOGGER.error(
+                "The Freebox refused the authorization: %s", type(error).__name__
+            )
             errors["base"] = "register_failed"
             # Drop the rejected token so that resubmitting this form
             # performs a fresh pairing.
