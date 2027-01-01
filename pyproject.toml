@@ -1,9 +1,11 @@
 [project]
-name = "hass-livebox-component"
-version = "0.0.0"
-description = "Development environment for Free schedule tv custom component"
+name = "hass-programme-tv"
+version = "1.0.0"
+description = "Programme TV integration for Home Assistant"
+readme = "README.md"
+license = { file = "LICENSE" }
 requires-python = ">=3.14.2"
-dependencies = []
+dependencies = ["freebox-api==1.3.1"]
 
 [tool.setuptools]
 # Non-packageable project (see [tool.uv] package = false):
@@ -14,7 +16,6 @@ packages = []
 lint = ["prek"]
 dev = [
   {include-group = "lint"},
-  "freebox-api==1.3.1",
   "pytest-cov>=7.1.0",
   "pytest-homeassistant==2026.12.3",
 ]

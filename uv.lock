@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.14.2"
 
 [[package]]
@@ -1126,33 +1126,6 @@ wheels = [
 ]
 
 [[package]]
-name = "hass-livebox-component"
-version = "0.0.0"
-source = { virtual = "." }
-
-[package.dev-dependencies]
-dev = [
-    { name = "freebox-api" },
-    { name = "prek" },
-    { name = "pytest-cov" },
-    { name = "pytest-homeassistant" },
-]
-lint = [
-    { name = "prek" },
-]
-
-[package.metadata]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "freebox-api", specifier = "==1.3.1" },
-    { name = "prek" },
-    { name = "pytest-cov", specifier = ">=7.1.0" },
-    { name = "pytest-homeassistant", specifier = "==2026.12.3" },
-]
-lint = [{ name = "prek" }]
-
-[[package]]
 name = "hass-nabucasa"
 version = "2.9.1"
 source = { registry = "https://pypi.org/simple" }
@@ -1179,6 +1152,35 @@ sdist = { url = "https://files.pythonhosted.org/packages/80/9f/be99c6dd66dbe1ffb
 wheels = [
     { url = "https://files.pythonhosted.org/packages/b6/06/4153f36ebacc8ff058d55eb8360c8cf13d4cfab008c13c6636c7f6074e9c/hass_nabucasa-2.9.1-py3-none-any.whl", hash = "sha256:32fce895689b58933db91f45b655ba54f1362e7995ffeac9bd48c12ea1edca9c", size = 104395, upload-time = "2026-11-30T09:14:28.183Z" },
 ]
+
+[[package]]
+name = "hass-programme-tv"
+version = "1.0.0"
+source = { virtual = "." }
+dependencies = [
+    { name = "freebox-api" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "prek" },
+    { name = "pytest-cov" },
+    { name = "pytest-homeassistant" },
+]
+lint = [
+    { name = "prek" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "freebox-api", specifier = "==1.3.1" }]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "prek" },
+    { name = "pytest-cov", specifier = ">=7.1.0" },
+    { name = "pytest-homeassistant", specifier = "==2026.12.3" },
+]
+lint = [{ name = "prek" }]
 
 [[package]]
 name = "home-assistant-bluetooth"
