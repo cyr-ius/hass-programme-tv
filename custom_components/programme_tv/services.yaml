@@ -1,0 +1,15 @@
+get_programs:
+  fields:
+    channels:
+      example: "France 2"
+      selector:
+        text:
+          multiple: true
+    start:
+      example: "2027-01-01 20:30:00"
+      selector:
+        datetime:
+    end:
+      example: "2027-01-01 23:30:00"
+      selector:
+        datetime:
