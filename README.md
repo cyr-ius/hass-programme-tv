@@ -1,9 +1,6 @@
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="custom_components/programme_tv/brand/dark_logo.png">
-  <img src="custom_components/programme_tv/brand/logo.png" alt="Programme TV" width="420">
-</picture>
+<img src="custom_components/programme_tv/brand/dark_icon.png" alt="" width="128">
 
 # Programme TV
 
