@@ -40,13 +40,13 @@
         "title": "Options",
         "description": "Select channels",
         "data": {
-          "channels": "Channels"
+          "channels": "[%key:component::programme_tv::config::step::channels::data::channels%]"
         }
       }
     },
     "abort": {
       "cannot_connect": "[%key:common::config_flow::error::cannot_connect%]",
-      "no_channels": "No TV channel was returned by the Freebox.",
+      "no_channels": "[%key:component::programme_tv::config::abort::no_channels%]",
       "not_loaded": "The integration must be loaded to change its options."
     }
   },
