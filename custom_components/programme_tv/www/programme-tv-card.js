@@ -11,6 +11,7 @@ const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 const SLOT = 30 * MINUTE;
 const REFRESH_INTERVAL = 5 * MINUTE;
+const RETRY_DELAY = 10 * 1000;
 const CLOCK_INTERVAL = 30 * 1000;
 const PX_PER_MINUTE = 4;
 const MAX_PERIOD = 48 * HOUR;
@@ -143,6 +144,7 @@ class ProgrammeTvCard extends HTMLElement {
   #end = 0;
   #logos = new Map();
   #timers = [];
+  #retry;
   #positioned = false;
   #loading = false;
   #ui;
@@ -201,6 +203,7 @@ class ProgrammeTvCard extends HTMLElement {
 
   disconnectedCallback() {
     this.#timers.forEach(clearInterval);
+    clearTimeout(this.#retry);
     this.#timers = [];
   }
 
@@ -306,6 +309,7 @@ class ProgrammeTvCard extends HTMLElement {
   async #load() {
     if (this.#loading) return;
     this.#loading = true;
+    clearTimeout(this.#retry);
     const start = Math.floor((Date.now() - HOUR) / SLOT) * SLOT;
     const data = {
       start: new Date(start).toISOString(),
@@ -342,8 +346,12 @@ class ProgrammeTvCard extends HTMLElement {
       this.#render(previousStart);
       this.#ui.message.textContent = ends.length ? "" : this.#labels.empty;
     } catch (error) {
-      // Keep showing the guide already loaded, if any
+      // Keep showing the guide already loaded, if any. Otherwise Home Assistant
+      // is probably starting: do not wait for the next refresh.
       if (!this.#channels.length) {
+        if (this.isConnected) {
+          this.#retry = setTimeout(() => this.#load(), RETRY_DELAY);
+        }
         this.#ui.message.textContent = `${this.#labels.error} : ${error.message ?? error}`;
       }
     } finally {
