@@ -62,7 +62,8 @@ async def test_browse_and_play_schedule(
     # Both share the stream of the channel
     url = plays[0].url
     assert plays[1].url == url
-    assert plays[0].mime_type == "application/vnd.apple.mpegurl"
+    # The frontend refuses any other type, even "application/vnd.apple.mpegurl"
+    assert plays[0].mime_type == "application/x-mpegURL"
 
     play = await async_resolve_media(hass, media.media_content_id, "media_player.vlc")
     assert play.url == "rtsp://mafreebox.freebox.fr/f2"

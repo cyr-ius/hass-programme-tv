@@ -15,7 +15,9 @@ from homeassistant.util import dt as dt_util
 from .const import DOMAIN, LOGO_URL
 from .coordinator import ProgramTVUpdateCoordinator
 from .epg import Channel, Program
-from .player import PLAYLIST_TYPE
+
+# The only type, in this exact form, that the frontend plays as HLS
+HLS_MEDIA_TYPE = "application/x-mpegURL"
 
 
 class FreeboxMediaSource(MediaSource):
@@ -55,7 +57,7 @@ class FreeboxMediaSource(MediaSource):
                     url = await coordinator.player.async_get_url(channel_id, source)
                 except HomeAssistantError as err:
                     raise Unresolvable(str(err)) from err
-                return PlayMedia(url=url, mime_type=PLAYLIST_TYPE)
+                return PlayMedia(url=url, mime_type=HLS_MEDIA_TYPE)
         raise Unresolvable(f"No stream for {item.identifier}")
 
     async def async_browse_media(self, item: MediaSourceItem) -> BrowseMediaSource:
