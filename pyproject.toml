@@ -1,6 +1,6 @@
 [project]
 name = "hass-programme-tv"
-version = "1.0.0"
+version = "1.1.0"
 description = "Programme TV integration for Home Assistant"
 readme = "README.md"
 license = { file = "LICENSE" }
