@@ -3,12 +3,16 @@
 The stream component of Home Assistant is not used: it stops at the first audio
 packet, which the Freebox often sends truncated, and it takes the first audio track,
 which may be the audio description.
+
+The video is encoded again: the one of the Freebox has no IDR picture, and the
+browsers fail to decode it.
 """
 
 import asyncio
 import logging
 import re
 import secrets
+import shlex
 import shutil
 import tempfile
 from asyncio.subprocess import DEVNULL, PIPE, Process
@@ -50,7 +54,9 @@ def _arguments(source: str, directory: Path) -> list[str]:
     return [
         "-hide_banner",
         "-nostdin",
-        *("-loglevel", "error"),
+        "-nostats",
+        # The formats of the channel, and the segments written
+        *("-loglevel", "info" if _LOGGER.isEnabledFor(logging.DEBUG) else "error"),
         *("-fflags", "+genpts+discardcorrupt"),
         # The Freebox refuses the other transports
         *("-rtsp_transport", "udp"),
@@ -59,10 +65,14 @@ def _arguments(source: str, directory: Path) -> list[str]:
         # The players take the first track: it must not be the audio description
         *("-map", "0:a?"),
         *("-map", "-0:a:m:language:qad"),
-        *("-c:v", "copy"),
+        *("-vf", "yadif=deint=interlaced", "-pix_fmt", "yuv420p"),
+        # Light for the processor; a segment starts at each forced key frame
+        *("-c:v", "libx264", "-preset", "ultrafast", "-crf", "22"),
+        *("-maxrate", "6M", "-bufsize", "6M"),
+        *("-force_key_frames", "expr:gte(t,n_forced*2)"),
         # Any audio codec, and the lost packets are replaced by silence
         *("-c:a", "aac", "-ac", "2", "-b:a", "160k", "-af", "aresample=async=1"),
-        *("-f", "hls", "-hls_time", "2", "-hls_list_size", "8"),
+        *("-f", "hls", "-hls_time", "2", "-hls_list_size", "6"),
         *("-hls_flags", "delete_segments+omit_endlist+temp_file"),
         *("-hls_segment_filename", str(directory / "segment%d.ts")),
         str(directory / PLAYLIST),
@@ -92,6 +102,7 @@ class ChannelStream:
         self._errors = b""
         self._errors_task: asyncio.Task[None] | None = None
         self._last_access = 0.0
+        self._read = False
 
     @property
     def url(self) -> str:
@@ -117,6 +128,17 @@ class ChannelStream:
         """Note that the stream is read."""
         self._last_access = self.hass.loop.time()
 
+    def log_request(self, name: str, found: bool) -> None:
+        """Log the first file read, then only the missing ones."""
+        if not self._read or not found:
+            _LOGGER.debug(
+                "%s: the player asks for %s%s",
+                self.source,
+                name,
+                "" if found else ", which does not exist",
+            )
+        self._read = True
+
     def path(self, name: str) -> Path | None:
         """Return the path of a file of the stream, None if it is not one."""
         if self._directory is None or not FILE_NAME.fullmatch(name):
@@ -126,11 +148,16 @@ class ChannelStream:
     async def async_start(self) -> None:
         """Start ffmpeg, and wait for the first video."""
         self.touch()
+        started = self.hass.loop.time()
         self._directory = await self.hass.async_add_executor_job(_make_directory)
+        command = [
+            get_ffmpeg_manager(self.hass).binary,
+            *_arguments(self.source, self._directory),
+        ]
+        _LOGGER.debug("%s: starting %s", self.source, shlex.join(command))
         try:
             self._process = await asyncio.create_subprocess_exec(
-                get_ffmpeg_manager(self.hass).binary,
-                *_arguments(self.source, self._directory),
+                *command,
                 stdin=DEVNULL,
                 stdout=DEVNULL,
                 stderr=PIPE,
@@ -147,6 +174,11 @@ class ChannelStream:
                 while self.running:
                     if await self.hass.async_add_executor_job(playlist.is_file):
                         self.touch()
+                        _LOGGER.debug(
+                            "%s: ready after %.1f s",
+                            self.source,
+                            self.hass.loop.time() - started,
+                        )
                         return
                     await asyncio.sleep(0.2)
                 await self._errors_task
@@ -161,9 +193,13 @@ class ChannelStream:
         assert process.stderr
         while data := await process.stderr.read(4096):
             self._errors = (self._errors + data)[-MAX_ERRORS_LENGTH:]
+            _LOGGER.debug(
+                "%s: ffmpeg: %s", self.source, data.decode(errors="replace").strip()
+            )
 
     async def async_stop(self) -> None:
         """Stop ffmpeg and delete the files."""
+        _LOGGER.debug("%s: stopping", self.source)
         if (process := self._process) and process.returncode is None:
             with suppress(ProcessLookupError):
                 process.terminate()
@@ -281,7 +317,9 @@ class ChannelStreamView(HomeAssistantView):
             if stream is None or (path := stream.path(name)) is None:
                 continue
             stream.touch()
-            if await hass.async_add_executor_job(path.is_file):
+            found = await hass.async_add_executor_job(path.is_file)
+            stream.log_request(name, found)
+            if found:
                 return web.FileResponse(
                     path,
                     headers={

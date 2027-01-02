@@ -1,5 +1,7 @@
 """Media source showing the TV channels and their programme guide."""
 
+import logging
+
 from homeassistant.components.media_player import BrowseError, MediaClass, MediaType
 from homeassistant.components.media_source import (
     BrowseMediaSource,
@@ -15,6 +17,8 @@ from homeassistant.util import dt as dt_util
 from .const import DOMAIN, LOGO_URL
 from .coordinator import ProgramTVUpdateCoordinator
 from .epg import Channel, Program
+
+_LOGGER = logging.getLogger(__name__)
 
 # The only type, in this exact form, that the frontend plays as HLS
 HLS_MEDIA_TYPE = "application/x-mpegURL"
@@ -50,6 +54,12 @@ class FreeboxMediaSource(MediaSource):
         for channel in bouquet or []:
             if channel.get("uuid") == channel_id and channel.get("streams"):
                 source = channel["streams"][0]["rtsp"]
+                _LOGGER.debug(
+                    "Playing %s from %s on %s",
+                    channel_id,
+                    source,
+                    item.target_media_player or "the browser",
+                )
                 if item.target_media_player:
                     return PlayMedia(url=source, mime_type="application/sdp")
                 # Browsers do not play RTSP
@@ -58,6 +68,7 @@ class FreeboxMediaSource(MediaSource):
                 except HomeAssistantError as err:
                     raise Unresolvable(str(err)) from err
                 return PlayMedia(url=url, mime_type=HLS_MEDIA_TYPE)
+        _LOGGER.debug("The Freebox gives no stream for %s", channel_id)
         raise Unresolvable(f"No stream for {item.identifier}")
 
     async def async_browse_media(self, item: MediaSourceItem) -> BrowseMediaSource:

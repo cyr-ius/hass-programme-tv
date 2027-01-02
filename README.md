@@ -210,7 +210,10 @@ In a web browser, the integration converts the stream of the Freebox to HLS with
 the `ffmpeg` of Home Assistant. Allow a few seconds for a channel to start. The
 Freebox only sends its video over UDP, to the machine which asks for it: in
 Docker, Home Assistant needs the `host` network mode, and it must not be behind
-another router. The video is not transcoded: the browser must support its codec.
+another router. The video is encoded again, as the browsers cannot decode
+the one of the Freebox: this takes about one core of a recent computer for each
+channel being watched, and may be too much for a Raspberry Pi. It stops one minute
+after the last viewer.
 The audio description is left out.
 
 A media player receives the RTSP stream of the Freebox, which it must support.
