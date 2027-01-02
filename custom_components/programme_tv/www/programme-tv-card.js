@@ -15,6 +15,7 @@ const RETRY_DELAY = 10 * 1000;
 const CLOCK_INTERVAL = 30 * 1000;
 const PX_PER_MINUTE = 4;
 const MAX_PERIOD = 48 * HOUR;
+const DEFAULT_MAX_HEIGHT = 600;
 
 const LABELS = {
   fr: {
@@ -32,6 +33,12 @@ const LABELS = {
     height: "Hauteur maximale (px)",
     season: "Saison",
     episode: "Épisode",
+    remind: "Me le rappeler",
+    unremind: "Annuler le rappel",
+    follow: "Suivre l'émission",
+    unfollow: "Ne plus suivre",
+    reminded: "Rappel programmé",
+    failed: "Échec",
   },
   en: {
     title: "TV guide",
@@ -48,11 +55,20 @@ const LABELS = {
     height: "Maximum height (px)",
     season: "Season",
     episode: "Episode",
+    remind: "Remind me",
+    unremind: "Cancel the reminder",
+    follow: "Follow the show",
+    unfollow: "Stop following",
+    reminded: "Reminder set",
+    failed: "Failed",
   },
 };
 
 const labelsFor = (language) =>
   (language || "en").startsWith("fr") ? LABELS.fr : LABELS.en;
+
+/** Same rule as the integration to recognize a show. */
+const showKey = (title) => title.trim().replace(/\s+/g, " ").toLowerCase();
 
 /** Accent colour of a program, from the French category name of the Freebox. */
 const CATEGORY_COLORS = [
@@ -91,6 +107,11 @@ const STYLE = `
   .message:empty { display: none; }
   .guide { position: relative; overflow: auto; border-top: 1px solid var(--divider-color); }
   .guide[hidden] { display: none; }
+  /* Panel view: the guide takes the height left by the header. Its own height
+     must not count (flex-basis 0), or the view would grow with the channels. */
+  :host([panel]), :host([panel]) ha-card { height: 100%; }
+  :host([panel]) ha-card { display: flex; flex-direction: column; }
+  :host([panel]) .guide { flex: 1 1 0; min-height: 200px; }
   .content { position: relative; }
   .hours, .row { display: flex; }
   .hours { position: sticky; top: 0; z-index: 4; height: 32px; background: var(--card-background-color); }
@@ -123,6 +144,10 @@ const STYLE = `
   .program b, .program small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .program b { font-size: 14px; font-weight: 500; }
   .program small { margin-top: 2px; font-size: 12px; color: var(--secondary-text-color); }
+  /* In the corner, to stay visible on the shortest programs */
+  .program ha-icon { --mdc-icon-size: 14px; position: absolute; top: 4px; right: 0; display: flex; color: var(--primary-color); }
+  .program.past ha-icon { display: none; }
+  .program.reminded:not(.past) b { padding-right: 10px; }
   .now { position: absolute; top: 32px; bottom: 0; z-index: 2; width: 2px;
     background: var(--error-color); pointer-events: none; }
   dialog { box-sizing: border-box; width: min(480px, calc(100vw - 32px)); max-height: 80vh; overflow: auto;
@@ -132,8 +157,16 @@ const STYLE = `
   dialog h3 { margin: 0 0 4px; font-size: 20px; font-weight: 500; }
   dialog p { margin: 8px 0; line-height: 1.5; }
   dialog .meta { color: var(--secondary-text-color); font-size: 14px; }
-  dialog button { float: right; min-height: 36px; padding: 0 16px; border: 0; border-radius: 18px;
-    color: var(--text-primary-color); background: var(--primary-color); }
+  .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  .actions button { display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 16px;
+    border: 1px solid var(--divider-color); border-radius: 18px; background: none; }
+  .actions button[hidden] { display: none; }
+  .actions button:disabled { opacity: 0.5; cursor: default; }
+  .actions button[aria-pressed="true"] { border-color: var(--primary-color); color: var(--primary-color); }
+  .actions .close { border: 0; color: var(--text-primary-color); background: var(--primary-color); }
+  .actions ha-icon { --mdc-icon-size: 18px; }
+  .failure { color: var(--error-color); }
+  .failure:empty { display: none; }
 `;
 
 class ProgrammeTvCard extends HTMLElement {
@@ -195,6 +228,12 @@ class ProgrammeTvCard extends HTMLElement {
       this.#build();
       if (this.isConnected) this.#startTimers();
     }
+  }
+
+  /** Set by Home Assistant: "panel" when the card is alone in its view. */
+  set layout(layout) {
+    this.toggleAttribute("panel", layout === "panel");
+    if (this.#ui) this.#applyConfig();
   }
 
   connectedCallback() {
@@ -303,7 +342,10 @@ class ProgrammeTvCard extends HTMLElement {
 
   #applyConfig() {
     this.#ui.title.textContent = this.#config.title || this.#labels.title;
-    this.#ui.guide.style.maxHeight = `${Number(this.#config.max_height) || 600}px`;
+    const maxHeight =
+      Number(this.#config.max_height) ||
+      (this.hasAttribute("panel") ? 0 : DEFAULT_MAX_HEIGHT);
+    this.#ui.guide.style.maxHeight = maxHeight ? `${maxHeight}px` : "";
   }
 
   async #load() {
@@ -413,12 +455,19 @@ class ProgrammeTvCard extends HTMLElement {
       const end = Math.min(program.end, this.#end);
       if (end <= start) continue;
       const time = `${this.#time(program.start)} – ${this.#time(program.end)}`;
+      const reminded = program.reminder || program.followed;
       const node = el(
         "button",
         {
           type: "button",
-          className: "program",
-          title: `${program.title}\n${time}`,
+          className: reminded ? "program reminded" : "program",
+          title: [
+            program.title,
+            time,
+            reminded && program.start > Date.now() && this.#labels.reminded,
+          ]
+            .filter(Boolean)
+            .join("\n"),
           onclick: () => this.#showProgram(channel, program),
         },
         el(
@@ -427,6 +476,7 @@ class ProgrammeTvCard extends HTMLElement {
           el("b", {}, program.title),
           el("small", {}, [time, program.subtitle].filter(Boolean).join(" · ")),
         ),
+        reminded ? el("ha-icon", { icon: "mdi:bell" }) : null,
       );
       node.style.left = `${this.#x(start)}px`;
       node.style.width = `${this.#x(end) - this.#x(start) - 2}px`;
@@ -536,13 +586,85 @@ class ProgrammeTvCard extends HTMLElement {
       program.subtitle ? el("div", {}, program.subtitle) : "",
       el("p", { className: "meta" }, meta),
       program.description ? el("p", {}, program.description) : "",
-      el(
-        "button",
-        { type: "button", onclick: () => dialog.close() },
-        labels.close,
-      ),
+      ...this.#reminderActions(channel, program),
     );
     dialog.showModal();
+  }
+
+  /** Buttons of the details: reminder of this broadcast, or of the whole show. */
+  #reminderActions(channel, program) {
+    const labels = this.#labels;
+    const failure = el("p", { className: "failure", role: "alert" });
+    const icons = [el("ha-icon"), el("ha-icon")];
+    const texts = [el("span"), el("span")];
+    const remind = el("button", { type: "button" }, icons[0], texts[0]);
+    const follow = el("button", { type: "button" }, icons[1], texts[1]);
+
+    const update = () => {
+      // Following the show already covers this broadcast
+      remind.hidden = program.followed || program.start <= Date.now();
+      remind.setAttribute("aria-pressed", String(Boolean(program.reminder)));
+      icons[0].icon = program.reminder ? "mdi:bell-off" : "mdi:bell";
+      texts[0].textContent = program.reminder ? labels.unremind : labels.remind;
+      follow.setAttribute("aria-pressed", String(Boolean(program.followed)));
+      icons[1].icon = program.followed ? "mdi:bell-minus" : "mdi:bell-plus";
+      texts[1].textContent = program.followed ? labels.unfollow : labels.follow;
+    };
+    const call = async (service, data, key, same) => {
+      const enabled = !program[key];
+      failure.textContent = "";
+      remind.disabled = follow.disabled = true;
+      try {
+        await this.#hass.callService(
+          DOMAIN,
+          service,
+          { channel: channel.id, ...data, enabled },
+          undefined,
+          false,
+        );
+        program[key] = enabled;
+        // The guide may have been reloaded since the dialog was opened
+        for (const { id, programs } of this.#channels) {
+          if (id !== channel.id) continue;
+          for (const other of programs.filter(same)) other[key] = enabled;
+        }
+        this.#render(this.#start);
+      } catch (error) {
+        failure.textContent = `${labels.failed} : ${error.message ?? error}`;
+      } finally {
+        remind.disabled = follow.disabled = false;
+        update();
+      }
+    };
+    remind.onclick = () =>
+      call(
+        "set_reminder",
+        { start: new Date(program.start).toISOString() },
+        "reminder",
+        ({ start }) => start === program.start,
+      );
+    follow.onclick = () =>
+      call(
+        "follow_show",
+        { title: program.title },
+        "followed",
+        ({ title }) => showKey(title) === showKey(program.title),
+      );
+    update();
+
+    const close = el(
+      "button",
+      {
+        type: "button",
+        className: "close",
+        onclick: () => this.#ui.dialog.close(),
+      },
+      labels.close,
+    );
+    return [
+      failure,
+      el("div", { className: "actions" }, remind, follow, close),
+    ];
   }
 }
 

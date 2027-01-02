@@ -5,10 +5,11 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from freebox_api.exceptions import AuthorizationError, HttpRequestError
+from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.programme_tv.const import CONF_APP_TOKEN, DOMAIN
 
@@ -149,3 +150,22 @@ async def test_token_kept_in_entry_data(
 
     assert config_entry.runtime_data.app_token == APP_TOKEN
     assert config_entry.data[CONF_APP_TOKEN] == APP_TOKEN
+
+
+async def test_hourly_refresh(
+    hass: HomeAssistant,
+    mock_freebox: MagicMock,
+    config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Test the guide keeps being refreshed once the schedule is loaded."""
+    config_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    get_channels = mock_freebox.instances[0].tv.get_tv_channels
+    count = get_channels.await_count
+
+    freezer.tick(timedelta(hours=1, minutes=1))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert get_channels.await_count == count + 1

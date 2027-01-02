@@ -38,9 +38,13 @@
     "step": {
       "init": {
         "title": "Options",
-        "description": "Select channels",
+        "description": "Select channels and set the reminders",
         "data": {
-          "channels": "[%key:component::programme_tv::config::step::channels::data::channels%]"
+          "channels": "[%key:component::programme_tv::config::step::channels::data::channels%]",
+          "reminder_delay": "Reminder delay"
+        },
+        "data_description": {
+          "reminder_delay": "Time between the notification and the start of the program."
         }
       }
     },
@@ -68,6 +72,42 @@
           "description": "End of the period. 24 hours after the start by default. The schedule is known until the end of tomorrow."
         }
       }
+    },
+    "set_reminder": {
+      "name": "Set a reminder",
+      "description": "Notifies before a program starts, or cancels this reminder.",
+      "fields": {
+        "channel": {
+          "name": "Channel",
+          "description": "Name or identifier of the channel."
+        },
+        "start": {
+          "name": "Start",
+          "description": "Exact start of the program, as in the guide."
+        },
+        "enabled": {
+          "name": "Enabled",
+          "description": "Turn off to cancel the reminder."
+        }
+      }
+    },
+    "follow_show": {
+      "name": "Follow a show",
+      "description": "Notifies before each broadcast of a show on a channel, or stops following it.",
+      "fields": {
+        "channel": {
+          "name": "Channel",
+          "description": "Name or identifier of the channel."
+        },
+        "title": {
+          "name": "Title",
+          "description": "Title of the show, as in the guide."
+        },
+        "enabled": {
+          "name": "Enabled",
+          "description": "Turn off to stop following the show."
+        }
+      }
     }
   },
   "exceptions": {
@@ -79,6 +119,33 @@
     },
     "not_loaded": {
       "message": "The Programme TV integration is not loaded."
+    },
+    "unknown_program": {
+      "message": "No upcoming program starts at this time on this channel."
+    },
+    "too_many_reminders": {
+      "message": "There are already {max} reminders. Remove some of them first."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "next_reminder": {
+        "name": "Next reminder",
+        "state_attributes": {
+          "title": {
+            "name": "Title"
+          },
+          "channel": {
+            "name": "Channel"
+          },
+          "reminders": {
+            "name": "Reminders"
+          },
+          "followed_shows": {
+            "name": "Followed shows"
+          }
+        }
+      }
     }
   }
 }

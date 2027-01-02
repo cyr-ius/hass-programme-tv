@@ -15,30 +15,65 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    ATTR_CHANNEL,
     ATTR_CHANNELS,
+    ATTR_ENABLED,
     ATTR_END,
     ATTR_START,
+    ATTR_TITLE,
     DOMAIN,
     MAX_CHANNEL_LENGTH,
     MAX_CHANNELS,
+    MAX_REMINDERS,
+    MAX_TITLE_LENGTH,
+    SERVICE_FOLLOW_SHOW,
     SERVICE_GET_PROGRAMS,
+    SERVICE_SET_REMINDER,
 )
 from .coordinator import ProgramTVUpdateCoordinator
 from .epg import Channel
 
 DEFAULT_PERIOD = timedelta(hours=24)
 
+CHANNEL = vol.All(cv.string, vol.Length(max=MAX_CHANNEL_LENGTH))
+
 GET_PROGRAMS_SCHEMA = vol.Schema(
     {
         vol.Optional(ATTR_CHANNELS): vol.All(
             cv.ensure_list,
-            [vol.All(cv.string, vol.Length(max=MAX_CHANNEL_LENGTH))],
+            [CHANNEL],
             vol.Length(max=MAX_CHANNELS),
         ),
         vol.Optional(ATTR_START): cv.datetime,
         vol.Optional(ATTR_END): cv.datetime,
     }
 )
+SET_REMINDER_SCHEMA = vol.Schema(
+    {
+        vol.Required(ATTR_CHANNEL): CHANNEL,
+        vol.Required(ATTR_START): cv.datetime,
+        vol.Optional(ATTR_ENABLED, default=True): cv.boolean,
+    }
+)
+FOLLOW_SHOW_SCHEMA = vol.Schema(
+    {
+        vol.Required(ATTR_CHANNEL): CHANNEL,
+        vol.Required(ATTR_TITLE): vol.All(
+            cv.string, vol.Strip, vol.Length(min=1, max=MAX_TITLE_LENGTH)
+        ),
+        vol.Optional(ATTR_ENABLED, default=True): cv.boolean,
+    }
+)
+
+
+def _coordinator(hass: HomeAssistant) -> ProgramTVUpdateCoordinator:
+    """Return the loaded guide."""
+    entries = hass.config_entries.async_loaded_entries(DOMAIN)
+    if not entries:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="not_loaded"
+        )
+    return entries[0].runtime_data
 
 
 def _select_channels(
@@ -64,12 +99,8 @@ def _select_channels(
 
 async def _async_get_programs(call: ServiceCall) -> ServiceResponse:
     """Return the schedule of the channels over a period."""
-    entries = call.hass.config_entries.async_loaded_entries(DOMAIN)
-    if not entries:
-        raise ServiceValidationError(
-            translation_domain=DOMAIN, translation_key="not_loaded"
-        )
-    coordinator: ProgramTVUpdateCoordinator = entries[0].runtime_data
+    coordinator = _coordinator(call.hass)
+    reminders = coordinator.reminders
 
     start = dt_util.as_utc(call.data.get(ATTR_START, dt_util.utcnow()))
     end = dt_util.as_utc(call.data.get(ATTR_END, start + DEFAULT_PERIOD))
@@ -84,7 +115,11 @@ async def _async_get_programs(call: ServiceCall) -> ServiceResponse:
                 "id": channel.id,
                 "name": channel.name,
                 "programs": [
-                    program.as_dict()
+                    {
+                        **program.as_dict(),
+                        "reminder": reminders.has_reminder(channel.id, program),
+                        "followed": reminders.is_followed(channel.id, program.title),
+                    }
                     for program in channel.programs_between(start, end)
                 ],
             }
@@ -93,6 +128,43 @@ async def _async_get_programs(call: ServiceCall) -> ServiceResponse:
             )
         ]
     }
+
+
+def _check_limit(coordinator: ProgramTVUpdateCoordinator) -> None:
+    """Refuse one more reminder when there are too many."""
+    if coordinator.reminders.count >= MAX_REMINDERS:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="too_many_reminders",
+            translation_placeholders={"max": str(MAX_REMINDERS)},
+        )
+
+
+async def _async_set_reminder(call: ServiceCall) -> None:
+    """Choose a program to be reminded of, or cancel its reminder."""
+    coordinator = _coordinator(call.hass)
+    (channel,) = _select_channels(coordinator.data, [call.data[ATTR_CHANNEL]])
+    start = dt_util.as_utc(call.data[ATTR_START])
+    enabled = call.data[ATTR_ENABLED]
+    program = next((prog for prog in channel.programs if prog.start == start), None)
+    if program is None or (enabled and start <= dt_util.utcnow()):
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="unknown_program"
+        )
+    if enabled and not coordinator.reminders.has_reminder(channel.id, program):
+        _check_limit(coordinator)
+    coordinator.reminders.async_set_reminder(channel.id, program, enabled)
+
+
+async def _async_follow_show(call: ServiceCall) -> None:
+    """Follow all the broadcasts of a show, or stop following it."""
+    coordinator = _coordinator(call.hass)
+    (channel,) = _select_channels(coordinator.data, [call.data[ATTR_CHANNEL]])
+    title = call.data[ATTR_TITLE]
+    enabled = call.data[ATTR_ENABLED]
+    if enabled and not coordinator.reminders.is_followed(channel.id, title):
+        _check_limit(coordinator)
+    coordinator.reminders.async_follow_show(channel.id, title, enabled)
 
 
 @callback
@@ -104,4 +176,10 @@ def async_setup_services(hass: HomeAssistant) -> None:
         _async_get_programs,
         schema=GET_PROGRAMS_SCHEMA,
         supports_response=SupportsResponse.ONLY,
+    )
+    hass.services.async_register(
+        DOMAIN, SERVICE_SET_REMINDER, _async_set_reminder, schema=SET_REMINDER_SCHEMA
+    )
+    hass.services.async_register(
+        DOMAIN, SERVICE_FOLLOW_SHOW, _async_follow_show, schema=FOLLOW_SHOW_SCHEMA
     )

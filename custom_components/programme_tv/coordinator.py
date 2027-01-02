@@ -16,6 +16,7 @@ from homeassistant.util import dt as dt_util
 from .api import FreeboxApi
 from .const import CONF_APP_TOKEN, CONF_CHANNELS, DOMAIN
 from .epg import Channel, parse_programs
+from .reminders import ReminderManager
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -36,6 +37,7 @@ class ProgramTVUpdateCoordinator(DataUpdateCoordinator[dict[str, Channel]]):
     """Keep the schedule of the selected channels until the end of tomorrow."""
 
     api: FreeboxApi
+    config_entry: ConfigEntry
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry):
         """Initialize."""
@@ -52,6 +54,7 @@ class ProgramTVUpdateCoordinator(DataUpdateCoordinator[dict[str, Channel]]):
         self._channel_ids: list[str] = entry.options.get(CONF_CHANNELS, [])
         self._slots: dict[tuple[str, int], tuple[datetime, list[dict[str, Any]]]] = {}
         self._logos: dict[str, tuple[bytes, str]] = {}
+        self.reminders = ReminderManager(hass, self)
 
     async def _async_setup(self) -> None:
         """Open the Freebox session."""

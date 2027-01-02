@@ -1,5 +1,8 @@
 """Media source showing the TV channels and their programme guide."""
 
+import asyncio
+
+from homeassistant.components.camera import DynamicStreamSettings
 from homeassistant.components.media_player import BrowseError, MediaClass, MediaType
 from homeassistant.components.media_source import (
     BrowseMediaSource,
@@ -7,6 +10,14 @@ from homeassistant.components.media_source import (
     MediaSourceItem,
     PlayMedia,
     Unresolvable,
+)
+from homeassistant.components.stream import (
+    CONF_RTSP_TRANSPORT,
+    FORMAT_CONTENT_TYPE,
+    HLS_PROVIDER,
+    SOURCE_TIMEOUT,
+    Stream,
+    create_stream,
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
@@ -29,6 +40,8 @@ class FreeboxMediaSource(MediaSource):
         """Initialize media source."""
         super().__init__(DOMAIN)
         self.hass = hass
+        # Kept to share a stream between its viewers; one stops when unused
+        self._streams: dict[str, Stream] = {}
 
     @property
     def coordinator(self) -> ProgramTVUpdateCoordinator | None:
@@ -45,10 +58,44 @@ class FreeboxMediaSource(MediaSource):
         bouquet = await coordinator.api.tv.get_tv_default_bouquet_channels()
         for channel in bouquet or []:
             if channel.get("uuid") == channel_id and channel.get("streams"):
+                source = channel["streams"][0]["rtsp"]
+                if item.target_media_player:
+                    return PlayMedia(url=source, mime_type="application/sdp")
                 return PlayMedia(
-                    url=channel["streams"][0]["rtsp"], mime_type="application/sdp"
+                    url=await self._async_hls_url(channel_id, source),
+                    mime_type=FORMAT_CONTENT_TYPE[HLS_PROVIDER],
                 )
         raise Unresolvable(f"No stream for {item.identifier}")
+
+    async def _async_hls_url(self, channel_id: str, source: str) -> str:
+        """Convert a stream to HLS, as browsers do not play RTSP."""
+        if (stream := self._streams.get(channel_id)) is None:
+            stream = self._streams[channel_id] = create_stream(
+                self.hass,
+                source,
+                # The Freebox refuses the other transports
+                {CONF_RTSP_TRANSPORT: "udp"},
+                DynamicStreamSettings(),
+                f"{DOMAIN}.{channel_id}",
+            )
+        elif stream.source != source:
+            stream.update_source(source)
+
+        provider = stream.add_provider(HLS_PROVIDER)
+        await stream.start()
+        if provider.last_segment is None:
+            try:
+                async with asyncio.timeout(SOURCE_TIMEOUT):
+                    await provider.recv()
+            except TimeoutError:
+                # The stream stops by itself, as nobody reads it
+                pass
+        if provider.last_segment is None:
+            raise Unresolvable(
+                "No video received from the Freebox: Home Assistant must be able to"
+                " receive its UDP packets"
+            )
+        return stream.endpoint_url(HLS_PROVIDER)
 
     async def async_browse_media(self, item: MediaSourceItem) -> BrowseMediaSource:
         """Return the channels, or the schedule of a channel."""

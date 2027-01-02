@@ -1,7 +1,20 @@
 {
+  "entity": {
+    "sensor": {
+      "next_reminder": {
+        "default": "mdi:bell-clock"
+      }
+    }
+  },
   "services": {
     "get_programs": {
       "service": "mdi:television-guide"
+    },
+    "set_reminder": {
+      "service": "mdi:bell"
+    },
+    "follow_show": {
+      "service": "mdi:bell-plus"
     }
   }
 }
