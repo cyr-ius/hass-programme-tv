@@ -5,6 +5,7 @@ change without notice. Free recognizes the subscriber by the IP address: there i
 no password, but the requests must go out through the Freebox.
 """
 
+import logging
 import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -13,6 +14,8 @@ from typing import Any
 
 from aiohttp import ClientError, ClientSession, ClientTimeout
 from homeassistant.util import dt as dt_util
+
+_LOGGER = logging.getLogger(__name__)
 
 BASE_URL = "https://api.oqee.net"
 TIMEOUT = ClientTimeout(total=20)
@@ -87,6 +90,8 @@ class FreeTvClient:
             ) as response:
                 status = response.status
                 content = await response.json(content_type=None)
+                # Neither the content nor the headers: they hold the tokens
+                _LOGGER.debug("%s %s: HTTP %s", method, path, status)
         except (ClientError, TimeoutError) as err:
             raise FreeTvError(type(err).__name__) from err
         except ValueError:

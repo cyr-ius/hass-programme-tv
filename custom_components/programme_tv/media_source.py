@@ -1,8 +1,7 @@
 """Media source showing the TV channels and their programme guide."""
 
-import asyncio
+import logging
 
-from homeassistant.components.camera import DynamicStreamSettings
 from homeassistant.components.media_player import BrowseError, MediaClass, MediaType
 from homeassistant.components.media_source import (
     BrowseMediaSource,
@@ -11,21 +10,18 @@ from homeassistant.components.media_source import (
     PlayMedia,
     Unresolvable,
 )
-from homeassistant.components.stream import (
-    CONF_RTSP_TRANSPORT,
-    FORMAT_CONTENT_TYPE,
-    HLS_PROVIDER,
-    SOURCE_TIMEOUT,
-    Stream,
-    create_stream,
-)
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, LOGO_URL
 from .coordinator import ProgramTVUpdateCoordinator
 from .epg import Channel, Program
-from .stream_audio import expect_adts_audio
+
+_LOGGER = logging.getLogger(__name__)
+
+# The only type, in this exact form, that the frontend plays as HLS
+HLS_MEDIA_TYPE = "application/x-mpegURL"
 
 
 class FreeboxMediaSource(MediaSource):
@@ -41,8 +37,6 @@ class FreeboxMediaSource(MediaSource):
         """Initialize media source."""
         super().__init__(DOMAIN)
         self.hass = hass
-        # Kept to share a stream between its viewers; one stops when unused
-        self._streams: dict[str, Stream] = {}
 
     @property
     def coordinator(self) -> ProgramTVUpdateCoordinator | None:
@@ -60,44 +54,22 @@ class FreeboxMediaSource(MediaSource):
         for channel in bouquet or []:
             if channel.get("uuid") == channel_id and channel.get("streams"):
                 source = channel["streams"][0]["rtsp"]
+                _LOGGER.debug(
+                    "Playing %s from %s on %s",
+                    channel_id,
+                    source,
+                    item.target_media_player or "the browser",
+                )
                 if item.target_media_player:
                     return PlayMedia(url=source, mime_type="application/sdp")
-                return PlayMedia(
-                    url=await self._async_hls_url(channel_id, source),
-                    mime_type=FORMAT_CONTENT_TYPE[HLS_PROVIDER],
-                )
+                # Browsers do not play RTSP
+                try:
+                    url = await coordinator.player.async_get_url(channel_id, source)
+                except HomeAssistantError as err:
+                    raise Unresolvable(str(err)) from err
+                return PlayMedia(url=url, mime_type=HLS_MEDIA_TYPE)
+        _LOGGER.debug("The Freebox gives no stream for %s", channel_id)
         raise Unresolvable(f"No stream for {item.identifier}")
-
-    async def _async_hls_url(self, channel_id: str, source: str) -> str:
-        """Convert a stream to HLS, as browsers do not play RTSP."""
-        expect_adts_audio(source)
-        if (stream := self._streams.get(channel_id)) is None:
-            stream = self._streams[channel_id] = create_stream(
-                self.hass,
-                source,
-                # The Freebox refuses the other transports
-                {CONF_RTSP_TRANSPORT: "udp"},
-                DynamicStreamSettings(),
-                f"{DOMAIN}.{channel_id}",
-            )
-        elif stream.source != source:
-            stream.update_source(source)
-
-        provider = stream.add_provider(HLS_PROVIDER)
-        await stream.start()
-        if provider.last_segment is None:
-            try:
-                async with asyncio.timeout(SOURCE_TIMEOUT):
-                    await provider.recv()
-            except TimeoutError:
-                # The stream stops by itself, as nobody reads it
-                pass
-        if provider.last_segment is None:
-            raise Unresolvable(
-                "No video from the Freebox: Home Assistant must be able to receive its"
-                " UDP packets. The logs of the stream component give the cause"
-            )
-        return stream.endpoint_url(HLS_PROVIDER)
 
     async def async_browse_media(self, item: MediaSourceItem) -> BrowseMediaSource:
         """Return the channels, or the schedule of a channel."""

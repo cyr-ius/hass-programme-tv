@@ -5,7 +5,7 @@
   "categories": ["media_entertainment.tv_streaming"],
   "codeowners": ["@cyr-ius"],
   "config_flow": true,
-  "dependencies": ["http", "stream"],
+  "dependencies": ["ffmpeg", "http"],
   "documentation": "https://github.com/cyr-ius/hass-programme-tv",
   "integration_type": "service",
   "iot_class": "local_polling",
@@ -13,5 +13,5 @@
   "loggers": ["freebox_api"],
   "requirements": ["freebox-api>=1.3.1"],
   "single_config_entry": true,
-  "version": "1.2.0"
+  "version": "1.2.1"
 }

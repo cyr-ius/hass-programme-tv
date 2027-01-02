@@ -16,6 +16,7 @@ from homeassistant.util import dt as dt_util
 from .api import FreeboxApi
 from .const import CONF_APP_TOKEN, CONF_CHANNELS, CONF_RECORDING, DOMAIN
 from .epg import Channel, parse_programs
+from .player import ChannelPlayer
 from .recordings import RecordingCoordinator
 from .reminders import ReminderManager
 
@@ -56,6 +57,7 @@ class ProgramTVUpdateCoordinator(DataUpdateCoordinator[dict[str, Channel]]):
         self._slots: dict[tuple[str, int], tuple[datetime, list[dict[str, Any]]]] = {}
         self._logos: dict[str, tuple[bytes, str]] = {}
         self.reminders = ReminderManager(hass, self)
+        self.player = ChannelPlayer(hass)
         # Only on request: this relies on an undocumented API
         self.recordings = (
             RecordingCoordinator(hass, entry)
@@ -147,7 +149,8 @@ class ProgramTVUpdateCoordinator(DataUpdateCoordinator[dict[str, Channel]]):
         return self._logos[channel_id]
 
     async def async_shutdown(self) -> None:
-        """Close the Freebox session."""
+        """Stop the streams and close the Freebox session."""
         await super().async_shutdown()
+        await self.player.async_shutdown()
         if hasattr(self, "api"):
             await self.api.close()
