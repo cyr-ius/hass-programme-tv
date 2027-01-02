@@ -15,6 +15,7 @@ const RETRY_DELAY = 10 * 1000;
 const CLOCK_INTERVAL = 30 * 1000;
 const PX_PER_MINUTE = 4;
 const MAX_PERIOD = 48 * HOUR;
+const DEFAULT_MAX_HEIGHT = 600;
 
 const LABELS = {
   fr: {
@@ -91,6 +92,11 @@ const STYLE = `
   .message:empty { display: none; }
   .guide { position: relative; overflow: auto; border-top: 1px solid var(--divider-color); }
   .guide[hidden] { display: none; }
+  /* Panel view: the guide takes the height left by the header. Its own height
+     must not count (flex-basis 0), or the view would grow with the channels. */
+  :host([panel]), :host([panel]) ha-card { height: 100%; }
+  :host([panel]) ha-card { display: flex; flex-direction: column; }
+  :host([panel]) .guide { flex: 1 1 0; min-height: 200px; }
   .content { position: relative; }
   .hours, .row { display: flex; }
   .hours { position: sticky; top: 0; z-index: 4; height: 32px; background: var(--card-background-color); }
@@ -195,6 +201,12 @@ class ProgrammeTvCard extends HTMLElement {
       this.#build();
       if (this.isConnected) this.#startTimers();
     }
+  }
+
+  /** Set by Home Assistant: "panel" when the card is alone in its view. */
+  set layout(layout) {
+    this.toggleAttribute("panel", layout === "panel");
+    if (this.#ui) this.#applyConfig();
   }
 
   connectedCallback() {
@@ -303,7 +315,10 @@ class ProgrammeTvCard extends HTMLElement {
 
   #applyConfig() {
     this.#ui.title.textContent = this.#config.title || this.#labels.title;
-    this.#ui.guide.style.maxHeight = `${Number(this.#config.max_height) || 600}px`;
+    const maxHeight =
+      Number(this.#config.max_height) ||
+      (this.hasAttribute("panel") ? 0 : DEFAULT_MAX_HEIGHT);
+    this.#ui.guide.style.maxHeight = maxHeight ? `${maxHeight}px` : "";
   }
 
   async #load() {

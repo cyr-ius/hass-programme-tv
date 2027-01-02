@@ -81,7 +81,8 @@ max_height: 500
 | `channels`   | All selected channels | Names or identifiers of the channels, in their order. |
 | `max_height` | `600`                 | Maximum height of the guide, in pixels.               |
 
-For a wide guide, use a view of type **Panel**.
+For a wide guide, use a view of type **Panel**: the guide then fills the height
+of the view, unless `max_height` is set.
 
 Jump to the evening with **Ce soir** (_Tonight_), and select a program to read
 its details:
