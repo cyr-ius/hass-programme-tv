@@ -38,13 +38,19 @@
     "step": {
       "init": {
         "title": "Options",
-        "description": "Select channels and set the reminders",
+        "description": "Select channels, set the reminders and the recordings",
         "data": {
           "channels": "Channels",
-          "reminder_delay": "Reminder delay"
+          "reminder_delay": "Reminder delay",
+          "recording": "Record with Free TV",
+          "margin_before": "Recorded before the program",
+          "margin_after": "Recorded after the program"
         },
         "data_description": {
-          "reminder_delay": "Time between the notification and the start of the program."
+          "reminder_delay": "Time between the notification and the start of the program.",
+          "recording": "Adds a button to record a program in the Free TV application. Requires a subscription with recording, and Home Assistant connected through the Freebox. This uses an undocumented API, which Free may change at any time.",
+          "margin_before": "Counted in your recording quota.",
+          "margin_after": "Counted in your recording quota."
         }
       }
     },
@@ -108,6 +114,24 @@
           "description": "Turn off to stop following the show."
         }
       }
+    },
+    "set_recording": {
+      "name": "Record a program",
+      "description": "Schedules the recording of an upcoming program by Free TV, or cancels it.",
+      "fields": {
+        "channel": {
+          "name": "Channel",
+          "description": "Name or identifier of the channel."
+        },
+        "start": {
+          "name": "Start",
+          "description": "Exact start time of the program, as in the guide."
+        },
+        "enabled": {
+          "name": "Enabled",
+          "description": "Turn off to cancel the recording."
+        }
+      }
     }
   },
   "exceptions": {
@@ -125,6 +149,18 @@
     },
     "too_many_reminders": {
       "message": "There are already {max} reminders. Remove some of them first."
+    },
+    "recording_disabled": {
+      "message": "Recording with Free TV is not enabled in the integration options."
+    },
+    "not_on_free_tv": {
+      "message": "This program was not found on Free TV: it cannot be recorded."
+    },
+    "quota_exceeded": {
+      "message": "Not enough recording time left on Free TV: the limit is {limit} hours, including the scheduled recordings. Delete some of them, or raise the limit in the Free TV application."
+    },
+    "free_tv_error": {
+      "message": "Free TV error: {error}"
     }
   },
   "entity": {

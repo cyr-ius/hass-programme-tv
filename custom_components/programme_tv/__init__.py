@@ -41,6 +41,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ProgramTVConfigEntry) ->
         hass, coordinator.async_refresh(), "programme_tv load schedule"
     )
 
+    if recordings := coordinator.recordings:
+        # No entity listens to it, and it is only updated when something does
+        entry.async_on_unload(recordings.async_add_listener(lambda: None))
+        entry.async_create_background_task(
+            hass, recordings.async_refresh(), "programme_tv load recordings"
+        )
+
     return True
 
 

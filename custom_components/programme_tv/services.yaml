@@ -45,3 +45,19 @@ follow_show:
       default: true
       selector:
         boolean:
+set_recording:
+  fields:
+    channel:
+      required: true
+      example: "France 2"
+      selector:
+        text:
+    start:
+      required: true
+      example: "2027-01-01 20:30:00"
+      selector:
+        datetime:
+    enabled:
+      default: true
+      selector:
+        boolean:

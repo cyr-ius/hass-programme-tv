@@ -14,8 +14,9 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .api import FreeboxApi
-from .const import CONF_APP_TOKEN, CONF_CHANNELS, DOMAIN
+from .const import CONF_APP_TOKEN, CONF_CHANNELS, CONF_RECORDING, DOMAIN
 from .epg import Channel, parse_programs
+from .recordings import RecordingCoordinator
 from .reminders import ReminderManager
 
 _LOGGER = logging.getLogger(__name__)
@@ -55,6 +56,12 @@ class ProgramTVUpdateCoordinator(DataUpdateCoordinator[dict[str, Channel]]):
         self._slots: dict[tuple[str, int], tuple[datetime, list[dict[str, Any]]]] = {}
         self._logos: dict[str, tuple[bytes, str]] = {}
         self.reminders = ReminderManager(hass, self)
+        # Only on request: this relies on an undocumented API
+        self.recordings = (
+            RecordingCoordinator(hass, entry)
+            if entry.options.get(CONF_RECORDING)
+            else None
+        )
 
     async def _async_setup(self) -> None:
         """Open the Freebox session."""

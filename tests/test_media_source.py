@@ -1,10 +1,14 @@
 """Tests for the Programme TV media source."""
 
 from collections.abc import Generator
+from fractions import Fraction
+from pathlib import Path
 from threading import Event
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import av
+import numpy as np
 import pytest
 from homeassistant.components.media_player import BrowseError
 from homeassistant.components.media_source import (
@@ -12,6 +16,7 @@ from homeassistant.components.media_source import (
     async_browse_media,
     async_resolve_media,
 )
+from homeassistant.components.stream import Stream, create_stream
 from homeassistant.components.stream.core import Segment
 from homeassistant.components.stream.worker import StreamState, StreamWorkerError
 from homeassistant.core import HomeAssistant
@@ -100,6 +105,65 @@ async def test_no_video_received(
     mock_stream_worker.side_effect = StreamWorkerError("Connection timed out")
     with pytest.raises(Unresolvable, match="UDP"):
         await async_resolve_media(hass, f"{ROOT}/{CHANNEL_ID}", None)
+
+
+def _write_late_audio(path: Path) -> None:
+    """Write 6 s of video like the Freebox, with AAC audio from 1.5 s only."""
+    with av.open(path, "w", format="mpegts") as output:
+        video = output.add_stream("libx264", rate=25, options={"g": "25", "bf": "0"})
+        video.width, video.height, video.pix_fmt = 64, 48, "yuv420p"
+        audio = output.add_stream("aac", rate=48000)
+        packets = []
+        for index in range(150):
+            frame = av.VideoFrame.from_ndarray(np.zeros((48, 64, 3), np.uint8))
+            frame.pts, frame.time_base = index, Fraction(1, 25)
+            packets += video.encode(frame)
+        for index in range(200):
+            frame = av.AudioFrame.from_ndarray(
+                np.zeros((2, 1024), np.float32), format="fltp", layout="stereo"
+            )
+            frame.sample_rate = 48000
+            frame.pts, frame.time_base = 72000 + index * 1024, Fraction(1, 48000)
+            packets += audio.encode(frame)
+        packets += video.encode() + audio.encode()
+        for packet in sorted(packets, key=lambda pkt: pkt.dts * pkt.time_base):
+            output.mux(packet)
+
+
+@pytest.mark.parametrize("expected_lingering_timers", [True])
+async def test_late_audio(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Test a channel whose audio comes after the detection of Home Assistant."""
+    path = tmp_path / "channel.ts"
+    await hass.async_add_executor_job(_write_late_audio, path)
+    bouquet = [{"uuid": CHANNEL_ID, "streams": [{"rtsp": str(path)}]}]
+    tv = config_entry.runtime_data.api.tv
+    tv.get_tv_default_bouquet_channels = AsyncMock(return_value=bouquet)
+
+    providers = []
+
+    def _create(*args: Any) -> Stream:
+        # Kept, as the stream forgets its outputs at the end of the file
+        stream = create_stream(*args)
+        providers.append(stream.add_provider("hls"))
+        return stream
+
+    with (
+        patch("homeassistant.components.stream._should_retry", return_value=False),
+        patch("custom_components.programme_tv.media_source.create_stream", _create),
+    ):
+        play = await async_resolve_media(hass, f"{ROOT}/{CHANNEL_ID}", None)
+        await hass.async_block_till_done()
+    assert play.url.startswith("/api/hls/")
+    assert "Error muxing" not in caplog.text
+
+    (segment, *_) = providers[0].get_segments()
+    assert b"avc1" in segment.init
+    assert b"mp4a" in segment.init
 
 
 async def test_unknown_channel(

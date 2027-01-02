@@ -10,7 +10,7 @@
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
 [![License](https://img.shields.io/github/license/cyr-ius/hass-programme-tv)](LICENSE)
 
-[Installation](#installation) • [Dashboard card](#dashboard-card) • [Media browser](#media-browser) • [Reminders](#reminders) • [Action](#action-programme_tvget_programs) • [Troubleshooting](#troubleshooting)
+[Installation](#installation) • [Dashboard card](#dashboard-card) • [Media browser](#media-browser) • [Reminders](#reminders) • [Recordings](#recordings) • [Action](#action-programme_tvget_programs) • [Troubleshooting](#troubleshooting)
 
 ![TV guide card](docs/images/card.png)
 
@@ -23,6 +23,7 @@
 - ▶️ **Media browser**: the current program of each channel, then its schedule.
 - 🤖 **Action**: the schedule for your automations and scripts.
 - 🔔 **Reminders**: be notified before a program, or before each broadcast of a show.
+- ⏺️ **Recordings**: schedule them in the cloud of Free TV, from the card (optional).
 - 🧹 **A single entity**, whatever the number of channels.
 
 The guide covers the period from now to the end of tomorrow.
@@ -59,8 +60,8 @@ The guide covers the period from now to the end of tomorrow.
 | Host      | `mafreebox.freebox.fr` | Hostname or IP address of the Freebox. |
 | Port      | `443`                  | HTTPS port of the Freebox.             |
 
-Change them later with **Reconfigure** in the entry menu. The channels and the
-reminder delay are changed with **Configure**.
+Change them later with **Reconfigure** in the entry menu. The channels, the
+reminder delay and the recordings are changed with **Configure**.
 
 ## Dashboard card
 
@@ -152,6 +153,54 @@ one program at a time, and would miss those starting close together.
 Set `enabled` to `false` to cancel. Use `follow_show` this way to stop following
 a show which is no longer in the guide.
 
+## Recordings
+
+The programs can be recorded by **Free TV** (formerly OQEE), the television
+application of the recent Freebox players. The recordings are kept by Free in the
+cloud: find them in the application, on any device. The disk of the Freebox is not
+used.
+
+> [!WARNING]
+> Free does not document this API, and may change or block it at any time. This
+> project is not affiliated with Free. Check your important recordings in the Free
+> TV application.
+
+Requirements:
+
+- a Freebox subscription which includes the recording;
+- Home Assistant connected to the Internet through this Freebox, without VPN: Free
+  recognizes you by your IP address, there is no password.
+
+In the entry menu, select **Configure** and enable **Record with Free TV**. Then
+select an upcoming program in the card, and **Enregistrer** (_Record_). A red dot
+marks the recorded programs, including those chosen on the television, which appear
+within 15 minutes.
+
+| Option                      | Default  | Description                               |
+| --------------------------- | -------- | ----------------------------------------- |
+| Record with Free TV         | Disabled | Shows the button, and enables the action. |
+| Recorded before the program | 5 min    | From 0 to 60 minutes.                     |
+| Recorded after the program  | 10 min   | From 0 to 60 minutes.                     |
+
+- The margins count in your recording quota. A recording which would exceed your
+  current limit is refused: the integration never raises this limit, since Free may
+  charge for it.
+- All the users of Home Assistant can schedule and cancel the recordings.
+- Only the programs to come can be cancelled: a recording already made is deleted
+  from the Free TV application.
+- Free TV limits a recording to 4 hours.
+
+For your automations, the action `programme_tv.set_recording` has the fields
+`channel`, `start` and `enabled`, like `programme_tv.set_reminder`:
+
+```yaml
+actions:
+  - action: programme_tv.set_recording
+    data:
+      channel: France 2
+      start: "2027-01-01 21:10:00"
+```
+
 ## Media browser
 
 Open **Media > Programme TV** to see the selected channels and their current
@@ -202,13 +251,18 @@ actions:
 
 Each program has the keys `title`, `subtitle`, `start`, `end`, `category`,
 `description`, `season` and `episode`. The unknown ones are `null`. `reminder` and
-`followed` tell if the program was chosen, or if its show is followed.
+`followed` tell if the program was chosen, or if its show is followed. `recording`
+tells if it is recorded by Free TV, and is `null` when this option is disabled.
 
 ## Troubleshooting
 
 - **The guide is incomplete after a restart**: only the next hours are loaded
   during the startup, the rest follows in the background. The card is refreshed
   every 5 minutes.
+- **A channel does not start in Media**: look for `homeassistant.components.stream`
+  in the logs of Home Assistant. Only the channels that the Freebox broadcasts
+  without protection can be played. The streams of the Free TV website are
+  encrypted (DRM): Home Assistant cannot play them.
 - **The card is not found**: restart Home Assistant after the installation, then
   clear the cache of your browser.
 - **Home Assistant asks to authenticate again**: the authorization was removed
