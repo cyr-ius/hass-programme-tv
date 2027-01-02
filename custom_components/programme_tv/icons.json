@@ -15,6 +15,9 @@
     },
     "follow_show": {
       "service": "mdi:bell-plus"
+    },
+    "set_recording": {
+      "service": "mdi:record-rec"
     }
   }
 }

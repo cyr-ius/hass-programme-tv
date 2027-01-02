@@ -17,6 +17,7 @@ from homeassistant.config_entries import (
 from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import callback
 from homeassistant.helpers.selector import (
+    BooleanSelector,
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
@@ -30,29 +31,50 @@ from .api import FreeboxApi
 from .const import (
     CONF_APP_TOKEN,
     CONF_CHANNELS,
+    CONF_MARGIN_AFTER,
+    CONF_MARGIN_BEFORE,
+    CONF_RECORDING,
     CONF_REMINDER_DELAY,
     DEFAULT_HOST,
+    DEFAULT_MARGIN_AFTER,
+    DEFAULT_MARGIN_BEFORE,
     DEFAULT_PORT,
     DEFAULT_REMINDER_DELAY,
     DOMAIN,
+    MAX_MARGIN,
     MAX_REMINDER_DELAY,
     MIN_REMINDER_DELAY,
 )
 
 _LOGGER = logging.getLogger(__name__)
 
-REMINDER_DELAY_SCHEMA = {
-    vol.Required(CONF_REMINDER_DELAY, default=DEFAULT_REMINDER_DELAY): vol.All(
+
+def _minutes(minimum: int, maximum: int) -> vol.All:
+    """Return the validator of a number of minutes."""
+    return vol.All(
         NumberSelector(
             NumberSelectorConfig(
-                min=MIN_REMINDER_DELAY,
-                max=MAX_REMINDER_DELAY,
+                min=minimum,
+                max=maximum,
                 mode=NumberSelectorMode.BOX,
                 unit_of_measurement="min",
             )
         ),
         vol.Coerce(int),
     )
+
+
+OPTIONS_SCHEMA = {
+    vol.Required(CONF_REMINDER_DELAY, default=DEFAULT_REMINDER_DELAY): _minutes(
+        MIN_REMINDER_DELAY, MAX_REMINDER_DELAY
+    ),
+    vol.Required(CONF_RECORDING, default=False): BooleanSelector(),
+    vol.Required(CONF_MARGIN_BEFORE, default=DEFAULT_MARGIN_BEFORE): _minutes(
+        0, MAX_MARGIN
+    ),
+    vol.Required(CONF_MARGIN_AFTER, default=DEFAULT_MARGIN_AFTER): _minutes(
+        0, MAX_MARGIN
+    ),
 }
 
 
@@ -235,7 +257,7 @@ class ProgramTVOptionsFlowHandler(OptionsFlow):
         return self.async_show_form(
             step_id="init",
             data_schema=self.add_suggested_values_to_schema(
-                _channels_schema(channels).extend(REMINDER_DELAY_SCHEMA),
+                _channels_schema(channels).extend(OPTIONS_SCHEMA),
                 self.config_entry.options,
             ),
         )

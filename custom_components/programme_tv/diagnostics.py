@@ -17,6 +17,7 @@ async def async_get_config_entry_diagnostics(
 ) -> dict[str, Any]:
     """Return the state of the guide, from the data already loaded."""
     coordinator = entry.runtime_data
+    recordings = coordinator.recordings
     error = coordinator.last_exception
     return {
         "entry": {
@@ -31,6 +32,12 @@ async def async_get_config_entry_diagnostics(
             "upcoming": len(coordinator.reminders.upcoming),
             "followed_shows": len(coordinator.reminders.shows),
         },
+        "recordings": {
+            "last_update_success": recordings.last_update_success,
+            "count": len(recordings.data),
+        }
+        if recordings
+        else None,
         "channels": [
             {
                 "id": channel.id,

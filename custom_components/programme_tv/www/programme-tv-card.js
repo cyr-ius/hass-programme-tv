@@ -38,6 +38,9 @@ const LABELS = {
     follow: "Suivre l'émission",
     unfollow: "Ne plus suivre",
     reminded: "Rappel programmé",
+    record: "Enregistrer",
+    unrecord: "Annuler l'enregistrement",
+    recorded: "Enregistrement programmé",
     failed: "Échec",
   },
   en: {
@@ -60,6 +63,9 @@ const LABELS = {
     follow: "Follow the show",
     unfollow: "Stop following",
     reminded: "Reminder set",
+    record: "Record",
+    unrecord: "Cancel the recording",
+    recorded: "Recording scheduled",
     failed: "Failed",
   },
 };
@@ -140,14 +146,16 @@ const STYLE = `
   .program.live { background: color-mix(in srgb, var(--accent) 24%, var(--card-background-color)); }
   /* Keep the title readable when the start of the program is scrolled out.
      The parents use "clip": "hidden" would make them the sticky container. */
-  .program > div { position: sticky; left: calc(var(--channel-width) + 8px); width: fit-content; max-width: 100%; }
+  .program > .text { position: sticky; left: calc(var(--channel-width) + 8px); width: fit-content; max-width: 100%; }
   .program b, .program small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .program b { font-size: 14px; font-weight: 500; }
   .program small { margin-top: 2px; font-size: 12px; color: var(--secondary-text-color); }
   /* In the corner, to stay visible on the shortest programs */
-  .program ha-icon { --mdc-icon-size: 14px; position: absolute; top: 4px; right: 0; display: flex; color: var(--primary-color); }
-  .program.past ha-icon { display: none; }
-  .program.reminded:not(.past) b { padding-right: 10px; }
+  .marks { position: absolute; top: 4px; right: 0; display: flex; color: var(--primary-color); }
+  .marks ha-icon { --mdc-icon-size: 14px; display: flex; }
+  .marks .recording { color: var(--error-color); }
+  .program.past .marks { display: none; }
+  .program:not(.past) b { padding-right: calc(var(--marks) * 12px); }
   .now { position: absolute; top: 32px; bottom: 0; z-index: 2; width: 2px;
     background: var(--error-color); pointer-events: none; }
   dialog { box-sizing: border-box; width: min(480px, calc(100vw - 32px)); max-height: 80vh; overflow: auto;
@@ -460,11 +468,14 @@ class ProgrammeTvCard extends HTMLElement {
         "button",
         {
           type: "button",
-          className: reminded ? "program reminded" : "program",
+          className: "program",
           title: [
             program.title,
             time,
             reminded && program.start > Date.now() && this.#labels.reminded,
+            program.recording &&
+              program.start > Date.now() &&
+              this.#labels.recorded,
           ]
             .filter(Boolean)
             .join("\n"),
@@ -472,15 +483,29 @@ class ProgrammeTvCard extends HTMLElement {
         },
         el(
           "div",
-          {},
+          { className: "text" },
           el("b", {}, program.title),
           el("small", {}, [time, program.subtitle].filter(Boolean).join(" · ")),
         ),
-        reminded ? el("ha-icon", { icon: "mdi:bell" }) : null,
+        el(
+          "div",
+          { className: "marks" },
+          program.recording
+            ? el("ha-icon", {
+                icon: "mdi:record-circle",
+                className: "recording",
+              })
+            : null,
+          reminded ? el("ha-icon", { icon: "mdi:bell" }) : null,
+        ),
       );
       node.style.left = `${this.#x(start)}px`;
       node.style.width = `${this.#x(end) - this.#x(start) - 2}px`;
       node.style.setProperty("--accent", categoryColor(program.category));
+      node.style.setProperty(
+        "--marks",
+        Number(Boolean(program.recording)) + Number(Boolean(reminded)),
+      );
       node.dataset.start = program.start;
       node.dataset.end = program.end;
       track.append(node);
@@ -586,19 +611,21 @@ class ProgrammeTvCard extends HTMLElement {
       program.subtitle ? el("div", {}, program.subtitle) : "",
       el("p", { className: "meta" }, meta),
       program.description ? el("p", {}, program.description) : "",
-      ...this.#reminderActions(channel, program),
+      ...this.#programActions(channel, program),
     );
     dialog.showModal();
   }
 
-  /** Buttons of the details: reminder of this broadcast, or of the whole show. */
-  #reminderActions(channel, program) {
+  /** Buttons of the details: recording, reminder of the broadcast or the show. */
+  #programActions(channel, program) {
     const labels = this.#labels;
     const failure = el("p", { className: "failure", role: "alert" });
-    const icons = [el("ha-icon"), el("ha-icon")];
-    const texts = [el("span"), el("span")];
+    const icons = [el("ha-icon"), el("ha-icon"), el("ha-icon")];
+    const texts = [el("span"), el("span"), el("span")];
     const remind = el("button", { type: "button" }, icons[0], texts[0]);
     const follow = el("button", { type: "button" }, icons[1], texts[1]);
+    const record = el("button", { type: "button" }, icons[2], texts[2]);
+    const buttons = [record, remind, follow];
 
     const update = () => {
       // Following the show already covers this broadcast
@@ -609,11 +636,20 @@ class ProgrammeTvCard extends HTMLElement {
       follow.setAttribute("aria-pressed", String(Boolean(program.followed)));
       icons[1].icon = program.followed ? "mdi:bell-minus" : "mdi:bell-plus";
       texts[1].textContent = program.followed ? labels.unfollow : labels.follow;
+      // null when the recording is not enabled in the options
+      record.hidden = program.recording == null || program.start <= Date.now();
+      record.setAttribute("aria-pressed", String(Boolean(program.recording)));
+      icons[2].icon = program.recording
+        ? "mdi:close-circle"
+        : "mdi:record-circle";
+      texts[2].textContent = program.recording
+        ? labels.unrecord
+        : labels.record;
     };
     const call = async (service, data, key, same) => {
       const enabled = !program[key];
       failure.textContent = "";
-      remind.disabled = follow.disabled = true;
+      for (const button of buttons) button.disabled = true;
       try {
         await this.#hass.callService(
           DOMAIN,
@@ -632,17 +668,19 @@ class ProgrammeTvCard extends HTMLElement {
       } catch (error) {
         failure.textContent = `${labels.failed} : ${error.message ?? error}`;
       } finally {
-        remind.disabled = follow.disabled = false;
+        for (const button of buttons) button.disabled = false;
         update();
       }
     };
-    remind.onclick = () =>
+    const callBroadcast = (service, key) =>
       call(
-        "set_reminder",
+        service,
         { start: new Date(program.start).toISOString() },
-        "reminder",
+        key,
         ({ start }) => start === program.start,
       );
+    record.onclick = () => callBroadcast("set_recording", "recording");
+    remind.onclick = () => callBroadcast("set_reminder", "reminder");
     follow.onclick = () =>
       call(
         "follow_show",
@@ -661,10 +699,7 @@ class ProgrammeTvCard extends HTMLElement {
       },
       labels.close,
     );
-    return [
-      failure,
-      el("div", { className: "actions" }, remind, follow, close),
-    ];
+    return [failure, el("div", { className: "actions" }, ...buttons, close)];
   }
 }
 
