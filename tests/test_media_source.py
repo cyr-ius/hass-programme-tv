@@ -84,15 +84,31 @@ async def test_browse_and_play_schedule(
         assert (await client.get(path)).status == status, path
 
     # Kept while it is read, stopped afterwards
-    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=15))
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=3))
     await hass.async_block_till_done()
     assert stream.running
-    stream._last_access -= 61
-    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=30))
+    stream._last_access -= 11
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=6))
     await hass.async_block_till_done(wait_background_tasks=True)
     assert not stream.running
     assert not directory.exists()
     assert (await client.get(url)).status == 404
+
+
+async def test_switch_channel(
+    hass: HomeAssistant, config_entry: MockConfigEntry
+) -> None:
+    """Test the channel left by the viewer is stopped, not the one still watched."""
+    player = config_entry.runtime_data.player
+    for channel_id in ("left", "watched"):
+        await player.async_get_url(channel_id, f"rtsp://{channel_id}")
+    left, watched = player._streams.values()
+    assert left.running
+    left._last_access -= 5
+    await player.async_get_url("new", "rtsp://new")
+    assert not left.running
+    assert watched.running
+    assert list(player._streams) == ["watched", "new"]
 
 
 async def test_unload_stops_stream(

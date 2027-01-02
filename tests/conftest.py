@@ -111,7 +111,7 @@ if "broken" in sys.argv[sys.argv.index("-i") + 1]:
     sys.exit("Connection timed out")
 playlist = pathlib.Path(sys.argv[-1])
 playlist.with_name("segment0.ts").write_bytes(b"video")
-playlist.write_text("#EXTM3U")
+playlist.write_text("#EXTINF:2," * 2)
 time.sleep(60)
 """
 

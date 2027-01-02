@@ -43,9 +43,16 @@ FILE_NAME = re.compile(r"index\.m3u8|segment\d{1,10}\.ts")
 MEMORY_DIR = Path("/dev/shm")
 START_TIMEOUT = 30
 STOP_TIMEOUT = 5
-# A stream stops when nobody reads it any more
-IDLE_TIMEOUT = 60
-CHECK_INTERVAL = timedelta(seconds=10)
+# With a single segment, the players stall right after the start
+START_SEGMENTS = 2
+# A stream stops when nobody reads it any more: packets of the Freebox get lost when
+# several channels are converted. The players read the playlist every 2 seconds.
+IDLE_TIMEOUT = 10
+# The same when another channel starts: the viewer has probably left this one
+SWITCH_TIMEOUT = 4
+CHECK_INTERVAL = timedelta(seconds=2)
+# The kernel lowers it to its own limit
+UDP_BUFFER_SIZE = 4 * 1024 * 1024
 MAX_ERRORS_LENGTH = 1000
 
 
@@ -55,11 +62,11 @@ def _arguments(source: str, directory: Path) -> list[str]:
         "-hide_banner",
         "-nostdin",
         "-nostats",
-        # The formats of the channel, and the segments written
+        # The formats of the channel, and the lost packets
         *("-loglevel", "info" if _LOGGER.isEnabledFor(logging.DEBUG) else "error"),
         *("-fflags", "+genpts+discardcorrupt"),
         # The Freebox refuses the other transports
-        *("-rtsp_transport", "udp"),
+        *("-rtsp_transport", "udp", "-buffer_size", str(UDP_BUFFER_SIZE)),
         *("-i", source),
         *("-map", "0:v:0"),
         # The players take the first track: it must not be the audio description
@@ -77,6 +84,14 @@ def _arguments(source: str, directory: Path) -> list[str]:
         *("-hls_segment_filename", str(directory / "segment%d.ts")),
         str(directory / PLAYLIST),
     ]
+
+
+def _is_ready(playlist: Path) -> bool:
+    """Return True when there is enough video to start playing."""
+    try:
+        return playlist.read_text().count("#EXTINF") >= START_SEGMENTS
+    except FileNotFoundError:
+        return False
 
 
 def _make_directory() -> Path:
@@ -114,10 +129,9 @@ class ChannelStream:
         """Return True while ffmpeg runs."""
         return self._process is not None and self._process.returncode is None
 
-    @property
-    def idle(self) -> bool:
-        """Return True when nobody reads the stream any more."""
-        return self.hass.loop.time() - self._last_access > IDLE_TIMEOUT
+    def idle(self, timeout: float) -> bool:
+        """Return True when nobody has read the stream for some seconds."""
+        return self.hass.loop.time() - self._last_access > timeout
 
     @property
     def errors(self) -> str:
@@ -146,7 +160,7 @@ class ChannelStream:
         return self._directory / name
 
     async def async_start(self) -> None:
-        """Start ffmpeg, and wait for the first video."""
+        """Start ffmpeg, and wait for enough video to play."""
         self.touch()
         started = self.hass.loop.time()
         self._directory = await self.hass.async_add_executor_job(_make_directory)
@@ -172,7 +186,7 @@ class ChannelStream:
         with suppress(TimeoutError):
             async with asyncio.timeout(START_TIMEOUT):
                 while self.running:
-                    if await self.hass.async_add_executor_job(playlist.is_file):
+                    if await self.hass.async_add_executor_job(_is_ready, playlist):
                         self.touch()
                         _LOGGER.debug(
                             "%s: ready after %.1f s",
@@ -193,9 +207,13 @@ class ChannelStream:
         assert process.stderr
         while data := await process.stderr.read(4096):
             self._errors = (self._errors + data)[-MAX_ERRORS_LENGTH:]
-            _LOGGER.debug(
-                "%s: ffmpeg: %s", self.source, data.decode(errors="replace").strip()
-            )
+            # Not the files written, every 2 seconds
+            if lines := [
+                line
+                for line in data.decode(errors="replace").splitlines()
+                if line.strip() and "] Opening '" not in line
+            ]:
+                _LOGGER.debug("%s: ffmpeg: %s", self.source, "\n".join(lines))
 
     async def async_stop(self) -> None:
         """Stop ffmpeg and delete the files."""
@@ -237,6 +255,7 @@ class ChannelPlayer:
             if stream:
                 await self._async_stop(channel_id)
 
+            await self._async_stop_idle(SWITCH_TIMEOUT)
             self._streams[channel_id] = stream = ChannelStream(self.hass, source)
             if not self._unsubs:
                 self._unsubs = [
@@ -271,15 +290,19 @@ class ChannelPlayer:
         if stream := self._streams.pop(channel_id, None):
             await stream.async_stop()
 
-    async def _async_check(self, _now: datetime) -> None:
+    async def _async_stop_idle(self, timeout: float) -> None:
         """Stop the streams which are not read any more, or have failed."""
         for channel_id, stream in list(self._streams.items()):
             if self._locks[channel_id].locked():
                 continue
             if not stream.running:
                 _LOGGER.warning("Stream %s ended: %s", stream.source, stream.errors)
-            if stream.idle or not stream.running:
+            if stream.idle(timeout) or not stream.running:
                 await self._async_stop(channel_id)
+
+    async def _async_check(self, _now: datetime) -> None:
+        """Watch the streams."""
+        await self._async_stop_idle(IDLE_TIMEOUT)
         if not self._streams:
             self._unsubscribe()
 
