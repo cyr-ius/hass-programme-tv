@@ -16,6 +16,7 @@ from homeassistant.loader import async_get_integration
 
 from .const import CARD_FILENAME, CARD_URL, DOMAIN, LOGO_URL
 from .coordinator import ProgramTVUpdateCoordinator
+from .player import ChannelStreamView
 
 
 class ChannelLogoView(HomeAssistantView):
@@ -49,8 +50,9 @@ class ChannelLogoView(HomeAssistantView):
 
 
 async def async_setup_frontend(hass: HomeAssistant) -> None:
-    """Serve the logos and the dashboard card, and load the card."""
+    """Serve the logos, the channels and the dashboard card, and load the card."""
     hass.http.register_view(ChannelLogoView())
+    hass.http.register_view(ChannelStreamView())
     await hass.http.async_register_static_paths(
         [
             StaticPathConfig(

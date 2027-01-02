@@ -206,11 +206,12 @@ actions:
 Open **Media > Programme TV** to see the selected channels and their current
 program, then a channel to see its schedule.
 
-In a web browser, Home Assistant converts the stream of the Freebox to HLS. The
+In a web browser, the integration converts the stream of the Freebox to HLS with
+the `ffmpeg` of Home Assistant. Allow a few seconds for a channel to start. The
 Freebox only sends its video over UDP, to the machine which asks for it: in
 Docker, Home Assistant needs the `host` network mode, and it must not be behind
-another router. The video is not transcoded: the browser must support its codec,
-and only AAC and MP3 audio is kept.
+another router. The video is not transcoded: the browser must support its codec.
+The audio description is left out.
 
 A media player receives the RTSP stream of the Freebox, which it must support.
 
@@ -259,8 +260,8 @@ tells if it is recorded by Free TV, and is `null` when this option is disabled.
 - **The guide is incomplete after a restart**: only the next hours are loaded
   during the startup, the rest follows in the background. The card is refreshed
   every 5 minutes.
-- **A channel does not start in Media**: look for `homeassistant.components.stream`
-  in the logs of Home Assistant. Only the channels that the Freebox broadcasts
+- **A channel does not start in Media**: look for
+  `custom_components.programme_tv.player` in the logs of Home Assistant. Only the channels that the Freebox broadcasts
   without protection can be played. The streams of the Free TV website are
   encrypted (DRM): Home Assistant cannot play them.
 - **The card is not found**: restart Home Assistant after the installation, then

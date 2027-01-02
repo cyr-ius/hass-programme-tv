@@ -16,11 +16,9 @@ packages = []
 lint = ["prek"]
 dev = [
   {include-group = "lint"},
-  "av==19.0.2",
-  "numpy==2.3.2",
+  "ha-ffmpeg==3.2.2",
   "pytest-cov>=7.1.0",
   "pytest-homeassistant==2026.12.3",
-  "pyturbojpeg==1.8.3",
 ]
 
 [tool.pytest.ini_options]

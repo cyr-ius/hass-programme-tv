@@ -1,10 +1,14 @@
 """Fixtures for Programme TV tests."""
 
+import sys
 from collections.abc import Generator
+from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from homeassistant.core import HomeAssistant
+from homeassistant.setup import async_setup_component
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.programme_tv.const import (
@@ -96,3 +100,28 @@ def mock_freebox() -> Generator[MagicMock]:
         patch("custom_components.programme_tv.coordinator.FreeboxApi", _create),
     ):
         yield factory
+
+
+FFMPEG = """#!{python}
+import pathlib, sys, time
+if "-version" in sys.argv:
+    print("ffmpeg version 8.0")
+    sys.exit()
+if "broken" in sys.argv[sys.argv.index("-i") + 1]:
+    sys.exit("Connection timed out")
+playlist = pathlib.Path(sys.argv[-1])
+playlist.with_name("segment0.ts").write_bytes(b"video")
+playlist.write_text("#EXTM3U")
+time.sleep(60)
+"""
+
+
+@pytest.fixture(autouse=True)
+async def ffmpeg(hass: HomeAssistant, tmp_path: Path) -> None:
+    """Replace ffmpeg: a segment is written at once, unless the source is broken."""
+    binary = tmp_path / "ffmpeg"
+    binary.write_text(FFMPEG.format(python=sys.executable))
+    binary.chmod(0o755)
+    assert await async_setup_component(
+        hass, "ffmpeg", {"ffmpeg": {"ffmpeg_bin": str(binary)}}
+    )
