@@ -155,8 +155,15 @@ a show which is no longer in the guide.
 ## Media browser
 
 Open **Media > Programme TV** to see the selected channels and their current
-program, then a channel to see its schedule. A channel resolves to the RTSP
-stream of the Freebox, which your player must support; web browsers do not.
+program, then a channel to see its schedule.
+
+In a web browser, Home Assistant converts the stream of the Freebox to HLS. The
+Freebox only sends its video over UDP, to the machine which asks for it: in
+Docker, Home Assistant needs the `host` network mode, and it must not be behind
+another router. The video is not transcoded: the browser must support its codec,
+and only AAC and MP3 audio is kept.
+
+A media player receives the RTSP stream of the Freebox, which it must support.
 
 ![Schedule of a channel in the media browser](docs/images/media-browser.png)
 

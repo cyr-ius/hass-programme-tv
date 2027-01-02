@@ -5,7 +5,7 @@
   "categories": ["media_entertainment.tv_streaming"],
   "codeowners": ["@cyr-ius"],
   "config_flow": true,
-  "dependencies": ["http"],
+  "dependencies": ["http", "stream"],
   "documentation": "https://github.com/cyr-ius/hass-programme-tv",
   "integration_type": "service",
   "iot_class": "local_polling",
