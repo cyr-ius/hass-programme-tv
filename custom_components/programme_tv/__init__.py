@@ -9,11 +9,12 @@ from homeassistant.helpers.typing import ConfigType
 from .const import DOMAIN
 from .coordinator import ProgramTVUpdateCoordinator
 from .frontend import async_setup_frontend
+from .reminders import async_remove_store
 from .services import async_setup_services
 
 type ProgramTVConfigEntry = ConfigEntry[ProgramTVUpdateCoordinator]
 
-PLATFORMS: list[Platform] = []
+PLATFORMS = [Platform.SENSOR]
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -30,6 +31,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ProgramTVConfigEntry) ->
     coordinator = ProgramTVUpdateCoordinator(hass, entry)
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
+    await coordinator.reminders.async_start()
 
     entry.async_on_unload(entry.add_update_listener(async_reload_entry))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -44,7 +46,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ProgramTVConfigEntry) ->
 
 async def async_unload_entry(hass: HomeAssistant, entry: ProgramTVConfigEntry) -> bool:
     """Unload a config entry."""
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unloaded := await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+        await entry.runtime_data.reminders.async_stop()
+    return unloaded
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ProgramTVConfigEntry) -> None:
+    """Forget the reminders with the entry."""
+    await async_remove_store(hass)
 
 
 async def async_reload_entry(hass: HomeAssistant, entry: ProgramTVConfigEntry) -> None:

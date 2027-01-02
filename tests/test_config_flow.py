@@ -12,6 +12,7 @@ from pytest_homeassistant.common import MockConfigEntry
 from custom_components.programme_tv.const import (
     CONF_APP_TOKEN,
     CONF_CHANNELS,
+    CONF_REMINDER_DELAY,
     DOMAIN,
 )
 
@@ -179,7 +180,7 @@ async def test_options_flow(
         result["flow_id"], {CONF_CHANNELS: []}
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert config_entry.options == {CONF_CHANNELS: []}
+    assert config_entry.options == {CONF_CHANNELS: [], CONF_REMINDER_DELAY: 30}
 
 
 @pytest.mark.parametrize(

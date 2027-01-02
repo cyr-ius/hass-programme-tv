@@ -17,6 +17,9 @@ from homeassistant.config_entries import (
 from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import callback
 from homeassistant.helpers.selector import (
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
     SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
@@ -24,9 +27,33 @@ from homeassistant.helpers.selector import (
 )
 
 from .api import FreeboxApi
-from .const import CONF_APP_TOKEN, CONF_CHANNELS, DEFAULT_HOST, DEFAULT_PORT, DOMAIN
+from .const import (
+    CONF_APP_TOKEN,
+    CONF_CHANNELS,
+    CONF_REMINDER_DELAY,
+    DEFAULT_HOST,
+    DEFAULT_PORT,
+    DEFAULT_REMINDER_DELAY,
+    DOMAIN,
+    MAX_REMINDER_DELAY,
+    MIN_REMINDER_DELAY,
+)
 
 _LOGGER = logging.getLogger(__name__)
+
+REMINDER_DELAY_SCHEMA = {
+    vol.Required(CONF_REMINDER_DELAY, default=DEFAULT_REMINDER_DELAY): vol.All(
+        NumberSelector(
+            NumberSelectorConfig(
+                min=MIN_REMINDER_DELAY,
+                max=MAX_REMINDER_DELAY,
+                mode=NumberSelectorMode.BOX,
+                unit_of_measurement="min",
+            )
+        ),
+        vol.Coerce(int),
+    )
+}
 
 
 def _channels_schema(channels: dict[str, Any]) -> vol.Schema:
@@ -208,6 +235,7 @@ class ProgramTVOptionsFlowHandler(OptionsFlow):
         return self.async_show_form(
             step_id="init",
             data_schema=self.add_suggested_values_to_schema(
-                _channels_schema(channels), self.config_entry.options
+                _channels_schema(channels).extend(REMINDER_DELAY_SCHEMA),
+                self.config_entry.options,
             ),
         )

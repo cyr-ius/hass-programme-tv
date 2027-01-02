@@ -10,7 +10,7 @@
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
 [![License](https://img.shields.io/github/license/cyr-ius/hass-programme-tv)](LICENSE)
 
-[Installation](#installation) • [Dashboard card](#dashboard-card) • [Media browser](#media-browser) • [Action](#action-programme_tvget_programs) • [Troubleshooting](#troubleshooting)
+[Installation](#installation) • [Dashboard card](#dashboard-card) • [Media browser](#media-browser) • [Reminders](#reminders) • [Action](#action-programme_tvget_programs) • [Troubleshooting](#troubleshooting)
 
 ![TV guide card](docs/images/card.png)
 
@@ -22,7 +22,8 @@
   desktop and mobile.
 - ▶️ **Media browser**: the current program of each channel, then its schedule.
 - 🤖 **Action**: the schedule for your automations and scripts.
-- 🧹 **No entity created**, whatever the number of channels.
+- 🔔 **Reminders**: be notified before a program, or before each broadcast of a show.
+- 🧹 **A single entity**, whatever the number of channels.
 
 The guide covers the period from now to the end of tomorrow.
 
@@ -58,8 +59,8 @@ The guide covers the period from now to the end of tomorrow.
 | Host      | `mafreebox.freebox.fr` | Hostname or IP address of the Freebox. |
 | Port      | `443`                  | HTTPS port of the Freebox.             |
 
-Change them later with **Reconfigure** in the entry menu. The channels are
-changed with **Configure**.
+Change them later with **Reconfigure** in the entry menu. The channels and the
+reminder delay are changed with **Configure**.
 
 ## Dashboard card
 
@@ -94,6 +95,62 @@ its details:
 On a phone, the channels are reduced to their logo:
 
 <img src="docs/images/card-mobile.png" alt="Card on a phone, dark theme" width="320">
+
+## Reminders
+
+Select a program in the card, then:
+
+- **Me le rappeler** (_Remind me_): this broadcast only. Choose as many programs
+  as you want.
+- **Suivre l'émission** (_Follow the show_): every broadcast to come, until you
+  stop following it.
+
+A bell marks these programs in the guide. A persistent notification is shown 30
+minutes before the start, or at once if the program starts sooner. Change this
+delay with **Configure** in the entry menu.
+
+The reminders are shared by all the users of Home Assistant, and kept after a
+restart. Things to know about the followed shows:
+
+- A show is recognized by its exact title on the same channel: a rerun is
+  notified too.
+- The broadcasts are found as the guide goes on, until the end of tomorrow.
+- The schedule already loaded is read again every 12 hours: a last-minute change
+  may be missed.
+
+### Your own notifications
+
+The event `programme_tv_reminder` is fired with each notification. It has the
+keys of a program (see the [action](#action-programme_tvget_programs)), with
+`channel`, `channel_id` and `followed`:
+
+```yaml
+triggers:
+  - trigger: event
+    event_type: programme_tv_reminder
+actions:
+  - action: notify.notify
+    data:
+      title: "{{ trigger.event.data.title }}"
+      message: >
+        {{ trigger.event.data.channel }} à
+        {{ as_datetime(trigger.event.data.start).strftime('%H:%M') }}
+```
+
+The sensor **Next reminder** gives the start of the next program. Its attributes
+are `title`, `channel`, `reminders` (all the programs to come) and
+`followed_shows`. Prefer the event to send notifications: the sensor only follows
+one program at a time, and would miss those starting close together.
+
+### Actions
+
+| Action                      | Fields                        | Description                            |
+| --------------------------- | ----------------------------- | -------------------------------------- |
+| `programme_tv.set_reminder` | `channel`, `start`, `enabled` | Remind of the program starting then.   |
+| `programme_tv.follow_show`  | `channel`, `title`, `enabled` | Follow a show, even not yet scheduled. |
+
+Set `enabled` to `false` to cancel. Use `follow_show` this way to stop following
+a show which is no longer in the guide.
 
 ## Media browser
 
@@ -137,7 +194,8 @@ actions:
 ```
 
 Each program has the keys `title`, `subtitle`, `start`, `end`, `category`,
-`description`, `season` and `episode`. The unknown ones are `null`.
+`description`, `season` and `episode`. The unknown ones are `null`. `reminder` and
+`followed` tell if the program was chosen, or if its show is followed.
 
 ## Troubleshooting
 

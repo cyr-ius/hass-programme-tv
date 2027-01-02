@@ -13,3 +13,35 @@ get_programs:
       example: "2027-01-01 23:30:00"
       selector:
         datetime:
+set_reminder:
+  fields:
+    channel:
+      required: true
+      example: "France 2"
+      selector:
+        text:
+    start:
+      required: true
+      example: "2027-01-01 20:30:00"
+      selector:
+        datetime:
+    enabled:
+      default: true
+      selector:
+        boolean:
+follow_show:
+  fields:
+    channel:
+      required: true
+      example: "France 2"
+      selector:
+        text:
+    title:
+      required: true
+      example: "Des racines et des ailes"
+      selector:
+        text:
+    enabled:
+      default: true
+      selector:
+        boolean:

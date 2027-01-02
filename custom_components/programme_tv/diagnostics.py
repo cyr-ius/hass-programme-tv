@@ -26,6 +26,11 @@ async def async_get_config_entry_diagnostics(
         "last_update_success": coordinator.last_update_success,
         # Only the type: the message may hold the address of the Freebox
         "last_error": type(error).__name__ if error else None,
+        # Only counts: what the users watch is personal
+        "reminders": {
+            "upcoming": len(coordinator.reminders.upcoming),
+            "followed_shows": len(coordinator.reminders.shows),
+        },
         "channels": [
             {
                 "id": channel.id,

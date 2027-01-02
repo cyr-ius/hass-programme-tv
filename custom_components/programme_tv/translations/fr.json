@@ -38,9 +38,13 @@
     "step": {
       "init": {
         "title": "Options",
-        "description": "Sélectionnez les chaînes",
+        "description": "Sélectionnez les chaînes et réglez les rappels",
         "data": {
-          "channels": "Chaînes"
+          "channels": "Chaînes",
+          "reminder_delay": "Délai de rappel"
+        },
+        "data_description": {
+          "reminder_delay": "Temps entre la notification et le début du programme."
         }
       }
     },
@@ -68,6 +72,42 @@
           "description": "Fin de la période. Par défaut, 24 heures après le début. La grille est connue jusqu'à demain soir."
         }
       }
+    },
+    "set_reminder": {
+      "name": "Programmer un rappel",
+      "description": "Notifie avant le début d'un programme, ou annule ce rappel.",
+      "fields": {
+        "channel": {
+          "name": "Chaîne",
+          "description": "Nom ou identifiant de la chaîne."
+        },
+        "start": {
+          "name": "Début",
+          "description": "Heure exacte de début du programme, comme dans la grille."
+        },
+        "enabled": {
+          "name": "Activé",
+          "description": "Désactivez pour annuler le rappel."
+        }
+      }
+    },
+    "follow_show": {
+      "name": "Suivre une émission",
+      "description": "Notifie avant chaque diffusion d'une émission sur une chaîne, ou arrête le suivi.",
+      "fields": {
+        "channel": {
+          "name": "Chaîne",
+          "description": "Nom ou identifiant de la chaîne."
+        },
+        "title": {
+          "name": "Titre",
+          "description": "Titre de l'émission, comme dans la grille."
+        },
+        "enabled": {
+          "name": "Activé",
+          "description": "Désactivez pour arrêter le suivi."
+        }
+      }
     }
   },
   "exceptions": {
@@ -79,6 +119,33 @@
     },
     "not_loaded": {
       "message": "L'intégration Programme TV n'est pas chargée."
+    },
+    "unknown_program": {
+      "message": "Aucun programme à venir ne commence à cette heure sur cette chaîne."
+    },
+    "too_many_reminders": {
+      "message": "Il y a déjà {max} rappels. Supprimez-en d'abord."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "next_reminder": {
+        "name": "Prochain rappel",
+        "state_attributes": {
+          "title": {
+            "name": "Titre"
+          },
+          "channel": {
+            "name": "Chaîne"
+          },
+          "reminders": {
+            "name": "Rappels"
+          },
+          "followed_shows": {
+            "name": "Émissions suivies"
+          }
+        }
+      }
     }
   }
 }
