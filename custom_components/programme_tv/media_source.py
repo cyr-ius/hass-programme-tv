@@ -25,6 +25,7 @@ from homeassistant.util import dt as dt_util
 from .const import DOMAIN, LOGO_URL
 from .coordinator import ProgramTVUpdateCoordinator
 from .epg import Channel, Program
+from .stream_audio import expect_adts_audio
 
 
 class FreeboxMediaSource(MediaSource):
@@ -69,6 +70,7 @@ class FreeboxMediaSource(MediaSource):
 
     async def _async_hls_url(self, channel_id: str, source: str) -> str:
         """Convert a stream to HLS, as browsers do not play RTSP."""
+        expect_adts_audio(source)
         if (stream := self._streams.get(channel_id)) is None:
             stream = self._streams[channel_id] = create_stream(
                 self.hass,
@@ -92,8 +94,8 @@ class FreeboxMediaSource(MediaSource):
                 pass
         if provider.last_segment is None:
             raise Unresolvable(
-                "No video received from the Freebox: Home Assistant must be able to"
-                " receive its UDP packets"
+                "No video from the Freebox: Home Assistant must be able to receive its"
+                " UDP packets. The logs of the stream component give the cause"
             )
         return stream.endpoint_url(HLS_PROVIDER)
 

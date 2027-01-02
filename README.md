@@ -259,6 +259,10 @@ tells if it is recorded by Free TV, and is `null` when this option is disabled.
 - **The guide is incomplete after a restart**: only the next hours are loaded
   during the startup, the rest follows in the background. The card is refreshed
   every 5 minutes.
+- **A channel does not start in Media**: look for `homeassistant.components.stream`
+  in the logs of Home Assistant. Only the channels that the Freebox broadcasts
+  without protection can be played. The streams of the Free TV website are
+  encrypted (DRM): Home Assistant cannot play them.
 - **The card is not found**: restart Home Assistant after the installation, then
   clear the cache of your browser.
 - **Home Assistant asks to authenticate again**: the authorization was removed
